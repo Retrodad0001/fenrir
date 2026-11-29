@@ -1,0 +1,21 @@
+[package]
+name = "game_asteroid_syndicate"
+version = "0.1.0"
+description = "Asteroid syndicate of the fenrir games: a small asteroid in the middle of a field, drawn with an analog tv look."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+fenrir_utils = { path = "../fenrir_utils" }
+futures-lite.workspace = true
+glam.workspace = true
+image.workspace = true
+swash.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+
+[lints]
+workspace = true

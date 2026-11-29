@@ -1,0 +1,18 @@
+[package]
+name = "fenrir_utils"
+version = "0.1.0"
+description = "Shared library of the fenrir games and tools."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+chacha20.workspace = true
+futures-lite.workspace = true
+glam.workspace = true
+image.workspace = true
+tracing.workspace = true
+wgpu.workspace = true
+
+[lints]
+workspace = true

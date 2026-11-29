@@ -1,0 +1,24 @@
+[package]
+name = "game_dimpact_chill_game"
+version = "0.1.0"
+description = "Dimpact retro chill game of the fenrir games: a bomb game in a maze of walls, against slimes, skeletons, necromancers and bats."
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytemuck.workspace = true
+egui.workspace = true
+egui-wgpu.workspace = true
+fenrir_utils = { path = "../fenrir_utils" }
+futures-lite.workspace = true
+glam.workspace = true
+image.workspace = true
+rodio.workspace = true
+swash.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+
+[lints]
+workspace = true
