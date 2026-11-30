@@ -8,7 +8,7 @@ use super::{
 use crate::types::{FRect, IRect};
 
 #[test]
-fn assert_that_a_rect_projection_scales_to_the_size_of_the_image() {
+fn given_rect_in_projection_when_it_is_scaled_to_image_then_it_has_size_in_image() {
     const CURRENT_IMAGE_SIZE: IVec2 = IVec2::new(200, 200);
     const CURRENT_PROJECTION_SIZE: IVec2 = IVec2::new(100, 100);
     const CURRENT_RECT_PROJECTION: FRect = FRect {
@@ -36,7 +36,7 @@ fn assert_that_a_rect_projection_scales_to_the_size_of_the_image() {
 }
 
 #[test]
-fn assert_that_a_rect_that_holds_a_colored_pixel_differs_from_a_black_background() {
+fn given_rect_holding_colored_pixel_when_compared_with_black_background_then_it_differs() {
     let current_pixels: [[u8; 4]; 4] = [
         [0, 0, 0, 255],
         [0, 0, 0, 255],
@@ -69,7 +69,7 @@ fn assert_that_a_rect_that_holds_a_colored_pixel_differs_from_a_black_background
 }
 
 #[test]
-fn assert_that_a_red_color_differs_from_a_black_background() {
+fn given_red_color_when_compared_with_black_background_then_it_differs() {
     const CURRENT_BACKGROUND: [u8; 4] = [0, 0, 0, 255];
     const CURRENT_COLOR: [u8; 4] = [255, 0, 0, 255];
     const CURRENT_DIFFERENCE_AT_LEAST: i32 = 8;
@@ -87,7 +87,7 @@ fn assert_that_a_red_color_differs_from_a_black_background() {
 }
 
 #[test]
-fn assert_that_color_within_difference_does_not_differ_from_background() {
+fn given_color_within_difference_when_compared_with_background_then_it_does_not_differ() {
     const CURRENT_BACKGROUND: [u8; 4] = [0, 0, 0, 255];
     const CURRENT_COLOR: [u8; 4] = [4, 4, 4, 255];
     const CURRENT_DIFFERENCE_AT_LEAST: i32 = 8;
@@ -105,7 +105,7 @@ fn assert_that_color_within_difference_does_not_differ_from_background() {
 }
 
 #[test]
-fn assert_that_images_that_differ_in_one_pixel_are_not_same() {
+fn given_two_images_that_differ_in_one_pixel_when_compared_then_they_are_not_same() {
     let current_pixels: [[u8; 4]; 2] = [[255, 0, 0, 255], [0, 255, 0, 255]];
     let current_pixels_other: [[u8; 4]; 2] = [[255, 0, 0, 255], [0, 0, 255, 255]];
 
@@ -127,7 +127,7 @@ fn assert_that_images_that_differ_in_one_pixel_are_not_same() {
 }
 
 #[test]
-fn assert_that_pixel_read_at_a_place_is_the_color_stored_there() {
+fn given_there_is_an_image_with_a_color_at_place_when_pixel_is_read_there_then_it_is_that_color() {
     let current_pixels: [[u8; 4]; 2] = [[0, 0, 0, 255], [10, 20, 30, 255]];
 
     const CURRENT_IMAGE_SIZE: IVec2 = IVec2::new(2, 1);
@@ -145,7 +145,8 @@ fn assert_that_pixel_read_at_a_place_is_the_color_stored_there() {
 }
 
 #[test]
-fn assert_that_pixel_read_at_last_place_is_last_color_stored() {
+fn given_there_is_an_image_with_a_color_at_last_place_when_pixel_is_read_there_then_it_is_that_color()
+ {
     let current_pixels: [[u8; 4]; 4] = [
         [0, 0, 0, 255],
         [0, 0, 0, 255],
@@ -168,7 +169,7 @@ fn assert_that_pixel_read_at_last_place_is_last_color_stored() {
 }
 
 #[test]
-fn assert_that_pixel_read_on_right_edge_of_image_is_empty() {
+fn given_image_when_pixel_is_read_on_its_right_edge_then_pixel_is_empty() {
     let current_pixels: [[u8; 4]; 2] = [[10, 20, 30, 255], [40, 50, 60, 255]];
 
     const CURRENT_IMAGE_SIZE: IVec2 = IVec2::new(2, 1);
@@ -187,7 +188,7 @@ fn assert_that_pixel_read_on_right_edge_of_image_is_empty() {
 }
 
 #[test]
-fn assert_that_rect_of_only_background_pixels_does_not_differ_from_background() {
+fn given_rect_of_only_background_pixels_when_compared_with_background_then_it_does_not_differ() {
     let current_pixels: [[u8; 4]; 4] = [
         [0, 0, 0, 255],
         [0, 0, 0, 255],
@@ -220,7 +221,7 @@ fn assert_that_rect_of_only_background_pixels_does_not_differ_from_background() 
 }
 
 #[test]
-fn assert_that_rect_past_edge_of_projection_is_cut_at_edge_of_image() {
+fn given_rect_past_edge_of_projection_when_it_is_scaled_to_image_then_it_is_cut_at_edge_of_image() {
     const CURRENT_IMAGE_SIZE: IVec2 = IVec2::new(200, 200);
     const CURRENT_PROJECTION_SIZE: IVec2 = IVec2::new(100, 100);
     const CURRENT_RECT_PROJECTION: FRect = FRect {
@@ -248,7 +249,7 @@ fn assert_that_rect_past_edge_of_projection_is_cut_at_edge_of_image() {
 }
 
 #[test]
-fn assert_that_rect_reaching_past_edge_of_image_does_not_differ_from_background() {
+fn given_rect_reaching_past_edge_of_image_when_compared_with_background_then_it_does_not_differ() {
     let current_pixels: [[u8; 4]; 4] = [
         [0, 0, 0, 255],
         [0, 0, 0, 255],
@@ -281,7 +282,7 @@ fn assert_that_rect_reaching_past_edge_of_image_does_not_differ_from_background(
 }
 
 #[test]
-fn assert_that_two_images_with_same_pixels_are_same() {
+fn given_two_images_with_same_pixels_when_compared_then_they_are_same() {
     let current_pixels: [[u8; 4]; 2] = [[255, 0, 0, 255], [0, 255, 0, 255]];
     let current_pixels_other = current_pixels;
 

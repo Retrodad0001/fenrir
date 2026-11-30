@@ -15,7 +15,7 @@ fn remove_directory_of_test(directory: &str) -> std::io::Result<()> {
 }
 
 #[test]
-fn integration_assert_that_listed_directory_holds_its_directory() {
+fn given_directory_holding_directory_when_it_is_listed_then_listing_holds_that_directory() {
     let directory_program = read_directory_program();
     assert!(
         directory_program.is_some(),
@@ -64,7 +64,7 @@ fn integration_assert_that_listed_directory_holds_its_directory() {
 }
 
 #[test]
-fn integration_assert_that_listed_directory_holds_its_file() {
+fn given_directory_holding_file_when_it_is_listed_then_listing_holds_that_file() {
     let directory_program = read_directory_program();
     assert!(
         directory_program.is_some(),
@@ -113,7 +113,7 @@ fn integration_assert_that_listed_directory_holds_its_file() {
 }
 
 #[test]
-fn assert_that_generated_enum_of_atlas_sprites_of_one_atlas_and_one_frame_holds_no_enum() {
+fn given_one_atlas_and_one_frame_when_enum_of_atlas_sprites_is_generated_then_it_holds_no_enum() {
     let current_sprites = [Sprite {
         atlas: "atlas1".to_owned(),
         name: "asteroid_small".to_owned(),
@@ -136,7 +136,7 @@ fn assert_that_generated_enum_of_atlas_sprites_of_one_atlas_and_one_frame_holds_
 }
 
 #[test]
-fn assert_that_generated_enum_of_atlas_sprites_of_one_atlas_holds_no_atlas_kind() {
+fn given_one_atlas_when_enum_of_atlas_sprites_is_generated_then_it_holds_no_atlas_kind() {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -198,7 +198,7 @@ fn assert_that_generated_enum_of_atlas_sprites_of_one_atlas_holds_no_atlas_kind(
 }
 
 #[test]
-fn assert_that_generated_enum_of_atlas_sprites_of_two_atlases_holds_both_enums() {
+fn given_two_atlases_when_enum_of_atlas_sprites_is_generated_then_it_holds_both_enums() {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),

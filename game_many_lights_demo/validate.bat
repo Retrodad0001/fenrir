@@ -41,11 +41,11 @@ set "COMMAND=cargo clippy %PACKAGES% %DEPENDENCIES_IN_DEBUG% --all-targets %FEAT
 call :run_step
 
 set STEP=unit and scene tests
-set "COMMAND=cargo test %PACKAGES% %DEPENDENCIES_IN_DEBUG% --bins %FEATURES% -- --skip integration_ --skip render_test_"
+set "COMMAND=cargo test %PACKAGES% %DEPENDENCIES_IN_DEBUG% --bins %FEATURES% -- --skip render_"
 call :run_step
 
 set STEP=integration tests
-set "COMMAND=cargo test %PACKAGES% %DEPENDENCIES_IN_DEBUG% --bins %FEATURES% -- integration_ render_test_ --test-threads=1"
+set "COMMAND=cargo test %PACKAGES% %DEPENDENCIES_IN_DEBUG% --bins %FEATURES% -- render_ --test-threads=1"
 call :run_step
 
 
@@ -60,6 +60,9 @@ echo ==========================================
 if %FAILED%==0 (echo  100%% done, all steps passed) else (echo  100%% done, a step FAILED)
 echo  logs: %RESULTS%
 echo ==========================================
+if %FAILED%==0 goto :end_of_run
+echo(%cmdcmdline%| findstr /i /c:"/c \"\"" >nul && pause
+:end_of_run
 exit /b %FAILED%
 
 :run_step

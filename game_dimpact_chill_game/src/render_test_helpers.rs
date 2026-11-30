@@ -19,13 +19,14 @@ use glam::IVec2;
 
 use crate::atlas_generated::AtlasSpriteKind;
 use crate::atlas_sprites_generated::frame_of_sprite;
-use crate::core_debug::stop_sdl_and_logging;
+use crate::core_debug::{stop_sdl_and_logging, try_start_debug_interface};
 use crate::core_game_info::GameInfo;
-use crate::core_graphics::{Font, Logo, read_gpu_of_game};
+use crate::core_graphics::{Font, Logo, read_gpu_of_game, read_layer_size_of_atlases};
 use crate::core_input::{Input, InputCommand, WindowEvents};
 use crate::core_input_frame::get_input_from_player;
 use crate::core_rendering::{
-    ATLAS_INDEX, FONT_COUNT, LOGO_MAX, PIXELS_PER_METER, are_frame_textures_present,
+    ATLAS_INDEX, FONT_COUNT, GraphicsKind, LOGO_MAX, PIXELS_PER_METER, WINDOW_SIZE,
+    are_frame_textures_present,
 };
 use crate::core_scenes::SceneKind;
 use crate::scene_game::calculate_collider_of_size_in_cell;
@@ -35,12 +36,81 @@ use crate::test_helper::{
 };
 use crate::view::determine_view_camera_based_on_debug_info;
 use crate::world_constants::TILE_SIZE;
-use crate::{DebugInfo, apply_debug_on_off_request, draw, update_controls_frame};
+use crate::{
+    DebugInfo, apply_debug_on_off_request, draw, set_up_game, try_initialize, update_controls_frame,
+};
 
 /// The size the window of a render test takes before the test draws.
 pub(crate) const CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST: IVec2 = IVec2::new(640, 360);
 /// The title of the log of a render test: the title of the game with `_tests`.
 pub(crate) const CURRENT_TITLE_OF_THE_LOG_OF_A_RENDER_TEST: &str = "dimpact_chill_game_tests";
+
+/// The kinds of the entities of the world of the game scene whose pixels a render test checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EntityKindOfTest {
+    /// The player.
+    Player,
+    /// An enemy of any kind.
+    Enemy,
+    /// A bomb.
+    Bomb,
+    /// A solid wall.
+    SolidWall,
+    /// A destructible wall.
+    DestructibleWall,
+    /// The door.
+    Door,
+    /// A pickup of any kind.
+    Pickup,
+    /// An explosion.
+    Explosion,
+    /// A particle.
+    Particle,
+}
+
+impl EntityKindOfTest {
+    /// Returns how the messages of the asserts name an entity of the kind.
+    #[must_use]
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Player => "player",
+            Self::Enemy => "enemy",
+            Self::Bomb => "bomb",
+            Self::SolidWall => "solid wall",
+            Self::DestructibleWall => "destructible wall",
+            Self::Door => "door",
+            Self::Pickup => "pickup",
+            Self::Explosion => "explosion",
+            Self::Particle => "particle",
+        }
+    }
+}
+
+/// What the passes of a frame of a scene recorded, with what the checks of the sprites read, and
+/// the snapshot of the output texture of the frame.
+#[derive(Clone, Debug)]
+pub(crate) struct FrameOfScene {
+    /// The height of the HUD on the screen.
+    pub(crate) hud_height: f32,
+    /// The size of the projection of the frame.
+    pub(crate) projection_size: IVec2,
+    /// The size of a layer of the atlases.
+    pub(crate) layer_size: IVec2,
+    /// The sprites of the world pass.
+    pub(crate) world_sprites: Vec<SpriteInstance>,
+    /// The camera of the world pass.
+    pub(crate) world_camera: Camera2D,
+    /// The sprites of the overlay pass.
+    pub(crate) overlay_sprites: Vec<SpriteInstance>,
+    /// The camera of the overlay pass.
+    pub(crate) overlay_camera: Camera2D,
+    /// The sprites of the ui pass.
+    pub(crate) ui_sprites: Vec<SpriteInstance>,
+    /// The camera of the ui pass.
+    pub(crate) ui_camera: Camera2D,
+    /// The pixels of the output texture of the frame.
+    pub(crate) snapshot: Snapshot,
+}
 
 /// The sprites a pass of quads draws, under the camera of the pass.
 #[derive(Clone, Copy, Debug)]
@@ -250,6 +320,29 @@ pub(crate) fn draw_frame_and_take_snapshot(game: &mut GameInfo<'_>) -> Option<Sn
     )
 }
 
+/// Draws a frame of the scene of a game, reads its output texture back and keeps what its passes
+/// recorded.
+///
+/// Returns the frame, or `None` when it could not be read back, which the helper checks.
+#[must_use]
+pub(crate) fn draw_frame_of_scene(game: &mut GameInfo<'_>) -> Option<FrameOfScene> {
+    let snapshot = draw_frame_and_take_snapshot(game);
+    assert!(snapshot.is_some(), "the frame of the scene is read back");
+
+    Some(FrameOfScene {
+        hud_height: game.render_configuration.screen_look.game.hud_height,
+        projection_size: game.render_configuration.projection_size,
+        layer_size: read_layer_size_of_atlases(game.renderer.atlases.as_ref()),
+        world_sprites: game.renderer.world.sprites.clone(),
+        world_camera: game.renderer.world.camera,
+        overlay_sprites: game.renderer.overlay.sprites.clone(),
+        overlay_camera: game.renderer.overlay.camera,
+        ui_sprites: game.renderer.ui.sprites.clone(),
+        ui_camera: game.renderer.ui.camera,
+        snapshot: snapshot?,
+    })
+}
+
 /// Checks that a zoom of the debug camera after F12 takes a sprite of the ui pass of the scene to
 /// a place apart inside the window, and that the sprite reaches the pixels before and after the
 /// zoom.
@@ -437,12 +530,12 @@ pub(crate) fn expect_that_every_atlas_sprite_is_recorded(
     result
 }
 
-/// Checks that the overlay pass records the collider frame, and that the collider of the player,
-/// of every enemy, bomb and destructible wall changed the pixels between a frame without and a
-/// frame with the colliders.
+/// Checks that the overlay pass records the collider frame, and that the collider of every entity
+/// of a kind (the player, an enemy, a bomb or a destructible wall) changed the pixels between a
+/// frame without and a frame with the colliders.
 #[expect(
     clippy::too_many_arguments,
-    reason = "same parameters as the Odin procedure"
+    reason = "same parameters as the Odin procedure, with the kind of the entities to check"
 )]
 pub(crate) fn expect_that_every_collider_reached_pixels(
     debug_enabled: bool,
@@ -455,6 +548,7 @@ pub(crate) fn expect_that_every_collider_reached_pixels(
     projection_size: IVec2,
     snapshot_without_the_colliders: &Snapshot,
     snapshot_with_the_colliders: &Snapshot,
+    entity_kind: EntityKindOfTest,
 ) {
     let instance_of_the_frame =
         create_instance_of_atlas_sprite(layer_size, AtlasSpriteKind::Collider0);
@@ -492,15 +586,15 @@ pub(crate) fn expect_that_every_collider_reached_pixels(
         return;
     };
 
-    let mut colliders: Vec<IRect> = Vec::new();
-    colliders.push(world_state_game.player.collider);
-    colliders.extend(
+    let mut colliders_and_kinds: Vec<(IRect, EntityKindOfTest)> = Vec::new();
+    colliders_and_kinds.push((world_state_game.player.collider, EntityKindOfTest::Player));
+    colliders_and_kinds.extend(
         world_state_game
             .enemies
             .get(..world_state_game.enemy_count)
             .unwrap_or(&[])
             .iter()
-            .map(|enemy| enemy.collider),
+            .map(|enemy| (enemy.collider, EntityKindOfTest::Enemy)),
     );
     for cell in world_state_game
         .bombs
@@ -509,8 +603,9 @@ pub(crate) fn expect_that_every_collider_reached_pixels(
         .iter()
         .map(|bomb| &bomb.cell)
     {
-        colliders.push(calculate_collider_of_size_in_cell(
-            *cell, bomb_size, TILE_SIZE,
+        colliders_and_kinds.push((
+            calculate_collider_of_size_in_cell(*cell, bomb_size, TILE_SIZE),
+            EntityKindOfTest::Bomb,
         ));
     }
     for cell in world_state_game
@@ -521,10 +616,22 @@ pub(crate) fn expect_that_every_collider_reached_pixels(
         .iter()
         .map(|wall| &wall.cell)
     {
-        colliders.push(calculate_collider_of_size_in_cell(
-            *cell, TILE_SIZE, TILE_SIZE,
+        colliders_and_kinds.push((
+            calculate_collider_of_size_in_cell(*cell, TILE_SIZE, TILE_SIZE),
+            EntityKindOfTest::DestructibleWall,
         ));
     }
+
+    let colliders: Vec<IRect> = colliders_and_kinds
+        .into_iter()
+        .filter(|(_, kind)| *kind == entity_kind)
+        .map(|(collider, _)| collider)
+        .collect();
+    assert!(
+        !colliders.is_empty(),
+        "the world of the test holds at least one {} with a collider",
+        entity_kind.name()
+    );
 
     let camera_of_the_view =
         determine_view_camera_based_on_debug_info(debug_enabled, debug_camera, camera, scene_kind);
@@ -539,17 +646,24 @@ pub(crate) fn expect_that_every_collider_reached_pixels(
 
         const EXPECTED_THE_COLLIDER_REACHED_THE_PIXELS: bool = true;
         assert_eq!(
-            the_collider_reached_the_pixels, EXPECTED_THE_COLLIDER_REACHED_THE_PIXELS,
-            "that the collider sprite at {collider:?} reached the pixels should be {EXPECTED_THE_COLLIDER_REACHED_THE_PIXELS}, it is {the_collider_reached_the_pixels}"
+            the_collider_reached_the_pixels,
+            EXPECTED_THE_COLLIDER_REACHED_THE_PIXELS,
+            "that the collider sprite of the {} at {collider:?} reached the pixels should be {EXPECTED_THE_COLLIDER_REACHED_THE_PIXELS}, it is {the_collider_reached_the_pixels}",
+            entity_kind.name()
         );
     }
 }
 
-/// Checks that the player and every enemy, bomb, wall, the door, every pickup, explosion and
-/// particle of the world reached the pixels of a frame.
+/// Checks that every entity of a kind of the world (the player, an enemy, a bomb, a solid or a
+/// destructible wall, the door, a pickup, an explosion or a particle) reached the pixels of a
+/// frame.
 #[expect(
     clippy::too_many_lines,
     reason = "the check follows the Odin procedure step by step"
+)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "same parameters as the Odin procedure, with the kind of the entities to check"
 )]
 pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
     debug_enabled: bool,
@@ -559,6 +673,7 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
     bomb_size: i32,
     projection_size: IVec2,
     snapshot: &Snapshot,
+    entity_kind: EntityKindOfTest,
 ) {
     let world_state_game = read_world_state_of_game(scene_kind);
     assert!(
@@ -574,9 +689,10 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
     let pixel_of_the_background =
         read_pixel_image_by_place(&snapshot.pixels, snapshot.size, IVec2::new(0, 0));
 
-    let mut colliders_and_names_of_the_entities: Vec<(IRect, &'static str)> = Vec::new();
+    let mut colliders_and_kinds_of_the_entities: Vec<(IRect, EntityKindOfTest)> = Vec::new();
 
-    colliders_and_names_of_the_entities.push((world_state_game.player.collider, "player"));
+    colliders_and_kinds_of_the_entities
+        .push((world_state_game.player.collider, EntityKindOfTest::Player));
     for collider in world_state_game
         .enemies
         .get(..world_state_game.enemy_count)
@@ -584,7 +700,7 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
         .iter()
         .map(|enemy| &enemy.collider)
     {
-        colliders_and_names_of_the_entities.push((*collider, "enemy"));
+        colliders_and_kinds_of_the_entities.push((*collider, EntityKindOfTest::Enemy));
     }
 
     for cell in world_state_game
@@ -594,9 +710,9 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
         .iter()
         .map(|bomb| &bomb.cell)
     {
-        colliders_and_names_of_the_entities.push((
+        colliders_and_kinds_of_the_entities.push((
             calculate_collider_of_size_in_cell(*cell, bomb_size, TILE_SIZE),
-            "bomb",
+            EntityKindOfTest::Bomb,
         ));
     }
 
@@ -606,9 +722,9 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
         .get(..world_state_game.level_grid.wall_solid_count)
         .unwrap_or(&[])
     {
-        colliders_and_names_of_the_entities.push((
+        colliders_and_kinds_of_the_entities.push((
             calculate_collider_of_size_in_cell(*cell, TILE_SIZE, TILE_SIZE),
-            "solid wall",
+            EntityKindOfTest::SolidWall,
         ));
     }
 
@@ -620,19 +736,19 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
         .iter()
         .map(|wall| &wall.cell)
     {
-        colliders_and_names_of_the_entities.push((
+        colliders_and_kinds_of_the_entities.push((
             calculate_collider_of_size_in_cell(*cell, TILE_SIZE, TILE_SIZE),
-            "destructible wall",
+            EntityKindOfTest::DestructibleWall,
         ));
     }
 
-    colliders_and_names_of_the_entities.push((
+    colliders_and_kinds_of_the_entities.push((
         calculate_collider_of_size_in_cell(
             world_state_game.level_grid.door.cell,
             TILE_SIZE,
             TILE_SIZE,
         ),
-        "door",
+        EntityKindOfTest::Door,
     ));
 
     for cell in world_state_game
@@ -643,9 +759,9 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
         .iter()
         .map(|pickup| &pickup.cell)
     {
-        colliders_and_names_of_the_entities.push((
+        colliders_and_kinds_of_the_entities.push((
             calculate_collider_of_size_in_cell(*cell, TILE_SIZE, TILE_SIZE),
-            "pickup",
+            EntityKindOfTest::Pickup,
         ));
     }
 
@@ -656,9 +772,9 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
         .iter()
         .map(|explosion| &explosion.cell)
     {
-        colliders_and_names_of_the_entities.push((
+        colliders_and_kinds_of_the_entities.push((
             calculate_collider_of_size_in_cell(*cell, TILE_SIZE, TILE_SIZE),
-            "explosion",
+            EntityKindOfTest::Explosion,
         ));
     }
 
@@ -667,7 +783,7 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
         .get(..world_state_game.particle_count)
         .unwrap_or(&[])
     {
-        colliders_and_names_of_the_entities.push((
+        colliders_and_kinds_of_the_entities.push((
             calculate_collider_of_size_in_cell(
                 calculate_cell_under_collider(
                     IRect::new(particle.place.x, particle.place.y, 0, 0),
@@ -676,11 +792,22 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
                 particle.size,
                 TILE_SIZE,
             ),
-            "particle",
+            EntityKindOfTest::Particle,
         ));
     }
 
-    for (collider, name_of_the_entity) in colliders_and_names_of_the_entities {
+    let colliders_of_the_kind: Vec<IRect> = colliders_and_kinds_of_the_entities
+        .into_iter()
+        .filter(|(_, kind)| *kind == entity_kind)
+        .map(|(collider, _)| collider)
+        .collect();
+    assert!(
+        !colliders_of_the_kind.is_empty(),
+        "the world of the test holds at least one {}",
+        entity_kind.name()
+    );
+
+    for collider in colliders_of_the_kind {
         let the_entity_reached_the_pixels = is_collider_on_snapshot(
             snapshot,
             collider,
@@ -691,8 +818,10 @@ pub(crate) fn expect_that_every_entity_of_world_reached_pixels(
 
         const EXPECTED_THE_ENTITY_REACHED_THE_PIXELS: bool = true;
         assert_eq!(
-            the_entity_reached_the_pixels, EXPECTED_THE_ENTITY_REACHED_THE_PIXELS,
-            "that the {name_of_the_entity} at {collider:?} reached the pixels should be {EXPECTED_THE_ENTITY_REACHED_THE_PIXELS}, it is {the_entity_reached_the_pixels}"
+            the_entity_reached_the_pixels,
+            EXPECTED_THE_ENTITY_REACHED_THE_PIXELS,
+            "that the {} at {collider:?} reached the pixels should be {EXPECTED_THE_ENTITY_REACHED_THE_PIXELS}, it is {the_entity_reached_the_pixels}",
+            entity_kind.name()
         );
     }
 }
@@ -859,9 +988,9 @@ pub(crate) fn expect_that_every_sprite_of_scene_reached_pixels(
     }
 }
 
-/// Checks that F12 shows the debug interface in the scene, and that the interface reached the
-/// pixels of the frame after it.
-pub(crate) fn expect_that_f12_shows_debug_interface_in_scene(
+/// Presses F12 in the scene, checks that it shows the debug interface, and checks that the
+/// interface reached the pixels of the frame after it.
+pub(crate) fn expect_that_debug_interface_reaches_pixels_after_f12(
     game: &mut GameInfo<'_>,
     scene_kind_name: &str,
 ) {
@@ -896,11 +1025,9 @@ pub(crate) fn expect_that_f12_shows_debug_interface_in_scene(
         &mut game.renderer.atlases,
     );
 
-    const EXPECTED_THE_INTERFACE_IS_SHOWN: bool = true;
-    assert_eq!(
-        game.debug_enabled, EXPECTED_THE_INTERFACE_IS_SHOWN,
-        "that F12 shows the debug interface in the {scene_kind_name} scene should be {EXPECTED_THE_INTERFACE_IS_SHOWN}, it is {}",
-        game.debug_enabled
+    assert!(
+        game.debug_enabled,
+        "F12 shows the debug interface in the {scene_kind_name} scene"
     );
 
     const CURRENT_FRAMES_BEFORE_THE_INTERFACE_SHOWS: usize = 1;
@@ -1260,6 +1387,63 @@ pub(crate) fn run_controls_with_commands_in_render_test(
         IVec2::new(0, 0),
         &frame_input,
     );
+}
+
+/// Starts the game of a render test on the GPU of the test, with the debug interface when asked,
+/// sets the game up, gives its window the size of a render test and reads the input of the
+/// resize, as every render test does before its own steps.
+///
+/// Returns whether the game started, which the helper checks.
+#[must_use]
+pub(crate) fn start_game_of_render_test<'gpu>(
+    game: &mut GameInfo<'gpu>,
+    gpu_of_the_test: Option<&'gpu Gpu>,
+    debug_interface_wanted: bool,
+) -> bool {
+    let mut window_events = WindowEvents::default();
+    let game_initialized = gpu_of_the_test.is_some_and(|gpu| {
+        try_initialize(
+            game,
+            CURRENT_TITLE_OF_THE_LOG_OF_A_RENDER_TEST,
+            GraphicsKind::Headless {
+                gpu,
+                window_size: WINDOW_SIZE,
+            },
+        )
+    });
+    assert!(game_initialized, "the game of the render test starts");
+    if debug_interface_wanted && !game.debug_info.ui_started {
+        game.debug_info.interface = try_start_debug_interface(
+            game.render_configuration.frame_format,
+            game.render_configuration.window.as_deref(),
+            game.render_configuration
+                .gpu_device
+                .as_ref()
+                .map(read_gpu_of_game),
+        );
+        game.debug_info.ui_started = game.debug_info.interface.is_some();
+    }
+
+    set_up_game(game);
+    let window_resized = resize_window_of_render_test(
+        game,
+        &mut window_events,
+        CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
+    );
+    assert!(
+        window_resized,
+        "the window of the render test should take the size {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST}, it was resized {window_resized} and synced {window_resized}"
+    );
+
+    let mut frame_input = Input::new();
+    get_input_from_player_in_render_test(game, &mut window_events, &mut frame_input);
+    assert_eq!(
+        game.window_pixel_size, CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
+        "the window of the render test should measure {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST} pixels after the change, it measures {}",
+        game.window_pixel_size
+    );
+
+    game_initialized
 }
 
 /// Stops the game of a render test, its audio, its debug interface and its log.

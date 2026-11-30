@@ -18,15 +18,16 @@ use crate::core_input::{Input, InputCommand, WindowEvents};
 use crate::core_rendering::{GraphicsKind, PIXELS_PER_METER, WINDOW_SIZE};
 use crate::render_test_helpers::{
     CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST, CURRENT_TITLE_OF_THE_LOG_OF_A_RENDER_TEST,
-    calculate_place_on_screen, count_instances_of_atlas_sprite, drag_debug_camera_in_render_test,
-    draw_frame_and_take_snapshot, expect_that_every_atlas_sprite_is_recorded,
-    expect_that_every_collider_reached_pixels, expect_that_every_entity_of_world_reached_pixels,
-    expect_that_every_sprite_lies_inside_window, expect_that_every_sprite_of_scene_reached_pixels,
-    expect_that_f12_shows_debug_interface_in_scene,
+    EntityKindOfTest, FrameOfScene, calculate_place_on_screen, count_instances_of_atlas_sprite,
+    drag_debug_camera_in_render_test, draw_frame_and_take_snapshot, draw_frame_of_scene,
+    expect_that_debug_interface_reaches_pixels_after_f12,
+    expect_that_every_atlas_sprite_is_recorded, expect_that_every_collider_reached_pixels,
+    expect_that_every_entity_of_world_reached_pixels, expect_that_every_sprite_lies_inside_window,
+    expect_that_every_sprite_of_scene_reached_pixels,
     expect_that_scene_reaches_screen_without_debug_interface, get_input_from_player_in_render_test,
     has_rect_intersection_float, press_f12_and_zoom_debug_camera, press_f12_in_render_test,
     resize_window_of_render_test, run_controls_with_commands_in_render_test,
-    stop_game_of_render_test,
+    start_game_of_render_test, stop_game_of_render_test,
 };
 use crate::scene_game::{
     BOMB_MAX, LEVEL_CELL_MAX, LevelCell, PARTICLE_ANGLE_UNIT, calculate_arms_of_blast,
@@ -63,7 +64,8 @@ const NOTCHES_TO_THE_ZOOM_LIMIT: usize = 7;
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn integration_assert_that_entity_is_drawn_after_debug_camera_moves_to_it() {
+fn render_given_bat_beside_zoomed_debug_view_when_debug_camera_is_dragged_over_it_then_bat_is_drawn_once()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -231,7 +233,7 @@ fn integration_assert_that_entity_is_drawn_after_debug_camera_moves_to_it() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn integration_assert_that_entity_leaves_draw_data_after_debug_camera_zooms_in() {
+fn render_given_bat_at_edge_of_view_when_debug_camera_zooms_in_then_bat_is_not_drawn() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -373,7 +375,7 @@ fn integration_assert_that_entity_leaves_draw_data_after_debug_camera_zooms_in()
 }
 
 #[test]
-fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
+fn render_given_bat_outside_view_of_camera_of_game_when_frame_is_drawn_then_bat_is_not_drawn() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -477,7 +479,7 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn integration_assert_that_entity_outside_view_is_drawn_after_debug_camera_zooms_out() {
+fn render_given_bat_outside_view_when_debug_camera_zooms_out_then_bat_is_drawn_once() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -617,7 +619,7 @@ fn integration_assert_that_entity_outside_view_is_drawn_after_debug_camera_zooms
     clippy::cast_possible_truncation,
     reason = "same casts as the Odin test, on the whole pixels of the corner of the door"
 )]
-fn integration_assert_that_visible_door_outside_level_is_not_drawn() {
+fn render_given_visible_door_on_cell_outside_level_when_frame_is_drawn_then_door_is_not_drawn() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -723,7 +725,8 @@ fn integration_assert_that_visible_door_outside_level_is_not_drawn() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn render_test_assert_that_camera_zoom_scales_scene_game_on_screen() {
+fn render_given_debug_view_of_game_scene_shows_solid_wall_when_debug_camera_zooms_in_then_solid_wall_reaches_pixels_under_zoomed_camera()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -927,56 +930,20 @@ fn render_test_assert_that_camera_zoom_scales_scene_game_on_screen() {
     stop_game_of_render_test(&mut game);
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the test follows the Odin test step by step"
-)]
-fn render_test_assert_that_colliders_of_scene_game_reach_screen() {
+/// Starts a render test with the debug interface in a world with every entity, presses F12,
+/// draws a frame without and a frame with the colliders, and asserts that the collider of every
+/// entity of a kind reached the pixels.
+fn assert_that_collider_of_entity_kind_reaches_pixels(entity_kind: EntityKindOfTest) {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
-    let mut window_events = WindowEvents::default();
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
-        try_initialize(
-            &mut game,
-            CURRENT_TITLE_OF_THE_LOG_OF_A_RENDER_TEST,
-            GraphicsKind::Headless {
-                gpu,
-                window_size: WINDOW_SIZE,
-            },
-        )
-    });
-    assert!(game_initialized, "the game of the render test starts");
-    if !game.debug_info.ui_started {
-        game.debug_info.interface = try_start_debug_interface(
-            game.render_configuration.frame_format,
-            game.render_configuration.window.as_deref(),
-            game.render_configuration
-                .gpu_device
-                .as_ref()
-                .map(read_gpu_of_game),
-        );
-        game.debug_info.ui_started = game.debug_info.interface.is_some();
-    }
-
-    set_up_game(&mut game);
-    let window_resized = resize_window_of_render_test(
+    const CURRENT_DEBUG_INTERFACE_WANTED: bool = true;
+    if !start_game_of_render_test(
         &mut game,
-        &mut window_events,
-        CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-    );
-    assert!(
-        window_resized,
-        "the window of the render test should take the size {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST}, it was resized {window_resized} and synced {window_resized}"
-    );
-
-    let mut frame_input = Input::new();
-    get_input_from_player_in_render_test(&mut game, &mut window_events, &mut frame_input);
-    assert_eq!(
-        game.window_pixel_size, CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-        "the window of the render test should measure {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST} pixels after the change, it measures {}",
-        game.window_pixel_size
-    );
+        gpu_of_the_test.as_ref(),
+        CURRENT_DEBUG_INTERFACE_WANTED,
+    ) {
+        return;
+    }
 
     if !set_up_world_with_every_entity(&mut game) {
         return;
@@ -1042,46 +1009,49 @@ fn render_test_assert_that_colliders_of_scene_game_reach_screen() {
         game.render_configuration.projection_size,
         &snapshot_without_the_colliders,
         &snapshot_with_the_colliders,
+        entity_kind,
     );
 
     stop_game_of_render_test(&mut game);
 }
 
 #[test]
-fn render_test_assert_that_every_entity_of_scene_game_reaches_screen() {
+fn render_given_game_scene_with_every_entity_when_colliders_are_shown_then_collider_of_player_reaches_pixels()
+ {
+    assert_that_collider_of_entity_kind_reaches_pixels(EntityKindOfTest::Player);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_colliders_are_shown_then_collider_of_every_enemy_reaches_pixels()
+ {
+    assert_that_collider_of_entity_kind_reaches_pixels(EntityKindOfTest::Enemy);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_colliders_are_shown_then_collider_of_every_bomb_reaches_pixels()
+ {
+    assert_that_collider_of_entity_kind_reaches_pixels(EntityKindOfTest::Bomb);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_colliders_are_shown_then_collider_of_every_destructible_wall_reaches_pixels()
+ {
+    assert_that_collider_of_entity_kind_reaches_pixels(EntityKindOfTest::DestructibleWall);
+}
+
+/// Starts a render test in a world with every entity, draws a frame, and asserts that every
+/// entity of a kind reached the pixels.
+fn assert_that_entity_kind_of_world_reaches_pixels(entity_kind: EntityKindOfTest) {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
-    let mut window_events = WindowEvents::default();
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
-        try_initialize(
-            &mut game,
-            CURRENT_TITLE_OF_THE_LOG_OF_A_RENDER_TEST,
-            GraphicsKind::Headless {
-                gpu,
-                window_size: WINDOW_SIZE,
-            },
-        )
-    });
-    assert!(game_initialized, "the game of the render test starts");
-
-    set_up_game(&mut game);
-    let window_resized = resize_window_of_render_test(
+    const CURRENT_DEBUG_INTERFACE_WANTED: bool = false;
+    if !start_game_of_render_test(
         &mut game,
-        &mut window_events,
-        CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-    );
-    assert!(
-        window_resized,
-        "the window of the render test should take the size {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST}, it was resized {window_resized} and synced {window_resized}"
-    );
-
-    let mut frame_input = Input::new();
-    get_input_from_player_in_render_test(&mut game, &mut window_events, &mut frame_input);
-    assert_eq!(
-        game.window_pixel_size, CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-        "the window of the render test should measure {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST} pixels after the change, it measures {}",
-        game.window_pixel_size
-    );
+        gpu_of_the_test.as_ref(),
+        CURRENT_DEBUG_INTERFACE_WANTED,
+    ) {
+        return;
+    }
 
     if !set_up_world_with_every_entity(&mut game) {
         return;
@@ -1101,78 +1071,104 @@ fn render_test_assert_that_every_entity_of_scene_game_reaches_screen() {
         game.settings.bomb_size,
         game.render_configuration.projection_size,
         &snapshot,
+        entity_kind,
     );
 
     stop_game_of_render_test(&mut game);
 }
 
 #[test]
-fn render_test_assert_that_every_sprite_of_scene_game_reaches_screen() {
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_player_reaches_pixels() {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::Player);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_enemy_reaches_pixels() {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::Enemy);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_bomb_reaches_pixels() {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::Bomb);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_solid_wall_reaches_pixels()
+ {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::SolidWall);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_destructible_wall_reaches_pixels()
+ {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::DestructibleWall);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_door_reaches_pixels() {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::Door);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_pickup_reaches_pixels()
+{
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::Pickup);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_explosion_reaches_pixels()
+ {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::Explosion);
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_particle_reaches_pixels()
+ {
+    assert_that_entity_kind_of_world_reaches_pixels(EntityKindOfTest::Particle);
+}
+
+/// Starts a render test in a world with every entity under a camera that fits the level below
+/// the HUD, and draws a frame of it.
+///
+/// Returns the frame, or `None` when the world or the frame is missing.
+#[must_use]
+fn draw_frame_of_game_scene_with_every_entity() -> Option<FrameOfScene> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
-    let mut window_events = WindowEvents::default();
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
-        try_initialize(
-            &mut game,
-            CURRENT_TITLE_OF_THE_LOG_OF_A_RENDER_TEST,
-            GraphicsKind::Headless {
-                gpu,
-                window_size: WINDOW_SIZE,
-            },
-        )
-    });
-    assert!(game_initialized, "the game of the render test starts");
-
-    set_up_game(&mut game);
-    let window_resized = resize_window_of_render_test(
+    const CURRENT_DEBUG_INTERFACE_WANTED: bool = false;
+    if !start_game_of_render_test(
         &mut game,
-        &mut window_events,
-        CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-    );
-    assert!(
-        window_resized,
-        "the window of the render test should take the size {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST}, it was resized {window_resized} and synced {window_resized}"
-    );
-
-    let mut frame_input = Input::new();
-    get_input_from_player_in_render_test(&mut game, &mut window_events, &mut frame_input);
-    assert_eq!(
-        game.window_pixel_size, CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-        "the window of the render test should measure {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST} pixels after the change, it measures {}",
-        game.window_pixel_size
-    );
+        gpu_of_the_test.as_ref(),
+        CURRENT_DEBUG_INTERFACE_WANTED,
+    ) {
+        return None;
+    }
 
     if !set_up_world_with_every_entity(&mut game) {
-        return;
+        return None;
     }
 
     game.camera = CAMERA_THAT_FITS_THE_LEVEL_BELOW_THE_HUD;
 
-    let snapshot = draw_frame_and_take_snapshot(&mut game);
-    assert!(snapshot.is_some(), "the frame of the world is read back");
-    let Some(snapshot) = snapshot else {
+    let frame = draw_frame_of_scene(&mut game);
+
+    stop_game_of_render_test(&mut game);
+
+    frame
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_atlas_sprite_is_recorded()
+ {
+    let Some(frame) = draw_frame_of_game_scene_with_every_entity() else {
         return;
     };
 
-    if !expect_that_every_sprite_lies_inside_window(
-        game.render_configuration.screen_look.game.hud_height,
-        game.render_configuration.projection_size,
-        &game.renderer.world.sprites,
-        game.renderer.world.camera,
-        &game.renderer.overlay.sprites,
-        game.renderer.overlay.camera,
-        &game.renderer.ui.sprites,
-        game.renderer.ui.camera,
-        "GAME",
-    ) {
-        return;
-    }
-
-    if !expect_that_every_atlas_sprite_is_recorded(
-        read_layer_size_of_atlases(game.renderer.atlases.as_ref()),
-        &game.renderer.world.sprites,
-        &game.renderer.overlay.sprites,
-        &game.renderer.ui.sprites,
+    let _every_atlas_sprite_is_recorded = expect_that_every_atlas_sprite_is_recorded(
+        frame.layer_size,
+        &frame.world_sprites,
+        &frame.overlay_sprites,
+        &frame.ui_sprites,
         &[
             AtlasSpriteKind::Bat0,
             AtlasSpriteKind::Bomb0,
@@ -1187,83 +1183,75 @@ fn render_test_assert_that_every_sprite_of_scene_game_reaches_screen() {
             AtlasSpriteKind::UnbreakableWall0,
         ],
         "GAME",
-    ) {
-        return;
-    }
-
-    expect_that_every_sprite_of_scene_reached_pixels(
-        game.render_configuration.projection_size,
-        &game.renderer.world.sprites,
-        game.renderer.world.camera,
-        &game.renderer.overlay.sprites,
-        game.renderer.overlay.camera,
-        &game.renderer.ui.sprites,
-        game.renderer.ui.camera,
-        &snapshot,
-        "GAME",
     );
-
-    stop_game_of_render_test(&mut game);
 }
 
 #[test]
-fn render_test_assert_that_f12_shows_debug_interface_in_scene_game() {
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_sprite_lies_inside_window()
+ {
+    let Some(frame) = draw_frame_of_game_scene_with_every_entity() else {
+        return;
+    };
+
+    let _every_sprite_lies_inside_the_window = expect_that_every_sprite_lies_inside_window(
+        frame.hud_height,
+        frame.projection_size,
+        &frame.world_sprites,
+        frame.world_camera,
+        &frame.overlay_sprites,
+        frame.overlay_camera,
+        &frame.ui_sprites,
+        frame.ui_camera,
+        "GAME",
+    );
+}
+
+#[test]
+fn render_given_game_scene_with_every_entity_when_frame_is_drawn_then_every_sprite_reaches_pixels()
+{
+    let Some(frame) = draw_frame_of_game_scene_with_every_entity() else {
+        return;
+    };
+
+    expect_that_every_sprite_of_scene_reached_pixels(
+        frame.projection_size,
+        &frame.world_sprites,
+        frame.world_camera,
+        &frame.overlay_sprites,
+        frame.overlay_camera,
+        &frame.ui_sprites,
+        frame.ui_camera,
+        &frame.snapshot,
+        "GAME",
+    );
+}
+
+#[test]
+fn render_given_game_scene_without_debug_interface_when_f12_is_pressed_then_debug_interface_reaches_pixels()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
-    let mut window_events = WindowEvents::default();
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
-        try_initialize(
-            &mut game,
-            CURRENT_TITLE_OF_THE_LOG_OF_A_RENDER_TEST,
-            GraphicsKind::Headless {
-                gpu,
-                window_size: WINDOW_SIZE,
-            },
-        )
-    });
-    assert!(game_initialized, "the game of the render test starts");
-    if !game.debug_info.ui_started {
-        game.debug_info.interface = try_start_debug_interface(
-            game.render_configuration.frame_format,
-            game.render_configuration.window.as_deref(),
-            game.render_configuration
-                .gpu_device
-                .as_ref()
-                .map(read_gpu_of_game),
-        );
-        game.debug_info.ui_started = game.debug_info.interface.is_some();
-    }
-
-    set_up_game(&mut game);
-    let window_resized = resize_window_of_render_test(
+    const CURRENT_DEBUG_INTERFACE_WANTED: bool = true;
+    if !start_game_of_render_test(
         &mut game,
-        &mut window_events,
-        CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-    );
-    assert!(
-        window_resized,
-        "the window of the render test should take the size {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST}, it was resized {window_resized} and synced {window_resized}"
-    );
-
-    let mut frame_input = Input::new();
-    get_input_from_player_in_render_test(&mut game, &mut window_events, &mut frame_input);
-    assert_eq!(
-        game.window_pixel_size, CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST,
-        "the window of the render test should measure {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST} pixels after the change, it measures {}",
-        game.window_pixel_size
-    );
+        gpu_of_the_test.as_ref(),
+        CURRENT_DEBUG_INTERFACE_WANTED,
+    ) {
+        return;
+    }
 
     if !set_up_world_with_every_entity(&mut game) {
         return;
     }
 
-    expect_that_f12_shows_debug_interface_in_scene(&mut game, "GAME");
+    expect_that_debug_interface_reaches_pixels_after_f12(&mut game, "GAME");
 
     stop_game_of_render_test(&mut game);
 }
 
 #[test]
-fn render_test_assert_that_scene_game_reaches_screen_without_debug_interface() {
+fn render_given_game_scene_without_debug_interface_when_frame_is_drawn_then_every_sprite_reaches_pixels()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();

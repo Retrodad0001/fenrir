@@ -2,12 +2,12 @@ use fenrir_utils::graphics::NO_TINT_COLOR;
 use fenrir_utils::math::METER;
 use fenrir_utils::physics::get_collision_rec;
 use fenrir_utils::test_helpers::{
-    create_gpu_of_the_test, is_any_pixel_rect_different_from_background_by_difference,
+    Snapshot, create_gpu_of_the_test, is_any_pixel_rect_different_from_background_by_difference,
 };
 use fenrir_utils::types::{Camera2D, FRect, IRect};
 use glam::IVec2;
 
-use crate::atlas_generated::ATLAS_SPRITE_KINDS;
+use crate::atlas_generated::{ATLAS_SPRITE_KINDS, AtlasSpriteKind};
 use crate::atlas_sprites_generated::frame_of_sprite;
 use crate::core_game_info::GameInfo;
 use crate::core_game_settings::convert_meters_to_world_units as meters;
@@ -26,7 +26,8 @@ use crate::test_helper::{
 use crate::{MenuChoiceKind, draw, try_initialize};
 
 #[test]
-fn integration_assert_that_fonts_of_game_measure_start_game_in_menu() {
+fn render_given_game_is_set_up_with_its_fonts_when_places_of_menu_choices_are_calculated_then_start_game_has_a_size()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -63,14 +64,41 @@ fn integration_assert_that_fonts_of_game_measure_start_game_in_menu() {
     );
 }
 
-#[test]
+/// The atlas sprites a test drew in a zoomed view, with the snapshots of the output texture
+/// without and with them.
+struct AtlasSpritesOnOutputOfTest {
+    /// The expected place of each atlas sprite on the output texture.
+    places_on_the_output: Vec<(AtlasSpriteKind, IRect)>,
+    /// The output texture before the atlas sprites are drawn.
+    snapshot_without_sprites: Snapshot,
+    /// The output texture after the atlas sprites are drawn.
+    snapshot_with_sprites: Snapshot,
+}
+
+/// A band just outside the expected place of an atlas sprite on the output texture.
+#[derive(Clone, Copy, Debug)]
+enum BandOutsideThePlaceKind {
+    /// The band left of the place.
+    Left,
+    /// The band right of the place.
+    Right,
+    /// The band above the place.
+    Above,
+    /// The band below the place.
+    Below,
+}
+
+/// Sets the game of a test up on the GPU of the test, draws every atlas sprite at a place of
+/// its own in a zoomed view, and reads the output texture back without and with the atlas
+/// sprites.
+#[must_use]
 #[expect(clippy::too_many_lines, reason = "same steps as the Odin test")]
 #[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     reason = "same casts as the Odin test, on whole pixels of the projection"
 )]
-fn render_test_assert_that_every_atlas_sprite_reaches_output_render_target() {
+fn draw_every_atlas_sprite_in_zoomed_view_of_test() -> Option<AtlasSpritesOnOutputOfTest> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -82,9 +110,7 @@ fn render_test_assert_that_every_atlas_sprite_reaches_output_render_target() {
         .is_some()
     });
     assert!(game_initialized, "the game of the test is set up");
-    let Some(gpu) = gpu_of_the_test.as_ref() else {
-        return;
-    };
+    let gpu = gpu_of_the_test.as_ref()?;
 
     clear_lists_of_renderer(
         &mut game.renderer.world.sprites,
@@ -187,111 +213,215 @@ fn render_test_assert_that_every_atlas_sprite_reaches_output_render_target() {
 
     let size_of_the_output = snapshot_with_sprites.size;
     let size_of_the_projection = game.render_configuration.projection_size;
+    let places_on_the_output = places_in_the_world
+        .into_iter()
+        .map(|(atlas_sprite, place_in_the_world)| {
+            let source = frame_of_sprite(atlas_sprite);
+            let expected_place_on_the_projection = FRect::new(
+                (place_in_the_world.x as f32 * PIXELS_PER_METER as f32 / METER as f32
+                    - CURRENT_CORNER_X_OF_THE_CAMERA as f32)
+                    * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
+                (place_in_the_world.y as f32 * PIXELS_PER_METER as f32 / METER as f32
+                    - CURRENT_CORNER_Y_OF_THE_CAMERA as f32)
+                    * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
+                source.w * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
+                source.h * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
+            );
+            let first_x = (expected_place_on_the_projection.x * size_of_the_output.x as f32
+                / size_of_the_projection.x as f32) as i32;
+            let first_y = (expected_place_on_the_projection.y * size_of_the_output.y as f32
+                / size_of_the_projection.y as f32) as i32;
+            let last_x = ((expected_place_on_the_projection.x + expected_place_on_the_projection.w)
+                * size_of_the_output.x as f32
+                / size_of_the_projection.x as f32) as i32;
+            let last_y = ((expected_place_on_the_projection.y + expected_place_on_the_projection.h)
+                * size_of_the_output.y as f32
+                / size_of_the_projection.y as f32) as i32;
+
+            (
+                atlas_sprite,
+                IRect::new(first_x, first_y, last_x - first_x, last_y - first_y),
+            )
+        })
+        .collect();
+
+    Some(AtlasSpritesOnOutputOfTest {
+        places_on_the_output,
+        snapshot_without_sprites,
+        snapshot_with_sprites,
+    })
+}
+
+/// Returns the expected place of the atlas sprite on the output texture, or `None` when the
+/// test did not draw the atlas sprite.
+#[must_use]
+fn read_expected_place_on_output_of_atlas_sprite(
+    atlas_sprites_on_output: &AtlasSpritesOnOutputOfTest,
+    atlas_sprite: AtlasSpriteKind,
+) -> Option<IRect> {
+    atlas_sprites_on_output
+        .places_on_the_output
+        .iter()
+        .find_map(|&(atlas_sprite_drawn, place_on_the_output)| {
+            (atlas_sprite_drawn == atlas_sprite).then_some(place_on_the_output)
+        })
+}
+
+/// Returns the band just outside the expected place of an atlas sprite on the output texture,
+/// or `None` when the ring that holds the bands does not lie inside the output texture.
+#[must_use]
+fn calculate_band_outside_the_place(
+    expected_place_on_the_output: IRect,
+    band: BandOutsideThePlaceKind,
+    size_of_the_output: IVec2,
+) -> Option<IRect> {
+    const CURRENT_MARGIN_FOR_ROUNDING: i32 = 1;
+    const CURRENT_WIDTH_OF_THE_BAND: i32 = 2;
+    const CURRENT_DISTANCE_TO_THE_OUTER_EDGE: i32 =
+        CURRENT_MARGIN_FOR_ROUNDING + CURRENT_WIDTH_OF_THE_BAND;
+    let ring_around_the_place = IRect::new(
+        expected_place_on_the_output.x - CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
+        expected_place_on_the_output.y - CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
+        expected_place_on_the_output.w + 2 * CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
+        expected_place_on_the_output.h + 2 * CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
+    );
     let rect_of_the_output = IRect::new(0, 0, size_of_the_output.x, size_of_the_output.y);
-    for (atlas_sprite, place_in_the_world) in places_in_the_world {
-        let source = frame_of_sprite(atlas_sprite);
-        let expected_place_on_the_projection = FRect::new(
-            (place_in_the_world.x as f32 * PIXELS_PER_METER as f32 / METER as f32
-                - CURRENT_CORNER_X_OF_THE_CAMERA as f32)
-                * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
-            (place_in_the_world.y as f32 * PIXELS_PER_METER as f32 / METER as f32
-                - CURRENT_CORNER_Y_OF_THE_CAMERA as f32)
-                * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
-            source.w * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
-            source.h * CURRENT_ZOOM_FACTOR_OF_THE_CAMERA,
-        );
-        let first_x = (expected_place_on_the_projection.x * size_of_the_output.x as f32
-            / size_of_the_projection.x as f32) as i32;
-        let first_y = (expected_place_on_the_projection.y * size_of_the_output.y as f32
-            / size_of_the_projection.y as f32) as i32;
-        let last_x = ((expected_place_on_the_projection.x + expected_place_on_the_projection.w)
-            * size_of_the_output.x as f32
-            / size_of_the_projection.x as f32) as i32;
-        let last_y = ((expected_place_on_the_projection.y + expected_place_on_the_projection.h)
-            * size_of_the_output.y as f32
-            / size_of_the_projection.y as f32) as i32;
-        let expected_place_on_the_output =
-            IRect::new(first_x, first_y, last_x - first_x, last_y - first_y);
+    if get_collision_rec(ring_around_the_place, rect_of_the_output) != ring_around_the_place {
+        return None;
+    }
 
-        let atlas_sprite_reached_output = is_rect_image_different_between_snapshots(
-            &snapshot_with_sprites,
-            &snapshot_without_sprites,
-            expected_place_on_the_output,
-        );
+    let band_outside_the_place = match band {
+        BandOutsideThePlaceKind::Left => IRect::new(
+            ring_around_the_place.x,
+            ring_around_the_place.y,
+            CURRENT_WIDTH_OF_THE_BAND,
+            ring_around_the_place.h,
+        ),
+        BandOutsideThePlaceKind::Right => IRect::new(
+            expected_place_on_the_output.x
+                + expected_place_on_the_output.w
+                + CURRENT_MARGIN_FOR_ROUNDING,
+            ring_around_the_place.y,
+            CURRENT_WIDTH_OF_THE_BAND,
+            ring_around_the_place.h,
+        ),
+        BandOutsideThePlaceKind::Above => IRect::new(
+            ring_around_the_place.x,
+            ring_around_the_place.y,
+            ring_around_the_place.w,
+            CURRENT_WIDTH_OF_THE_BAND,
+        ),
+        BandOutsideThePlaceKind::Below => IRect::new(
+            ring_around_the_place.x,
+            expected_place_on_the_output.y
+                + expected_place_on_the_output.h
+                + CURRENT_MARGIN_FOR_ROUNDING,
+            ring_around_the_place.w,
+            CURRENT_WIDTH_OF_THE_BAND,
+        ),
+    };
 
-        const EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT: bool = true;
-        assert_eq!(
-            atlas_sprite_reached_output, EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT,
-            "that the atlas sprite {atlas_sprite:?} changed the pixels of the output render target inside its expected place {expected_place_on_the_output:?} should be {EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT}, it is {atlas_sprite_reached_output}"
-        );
+    Some(band_outside_the_place)
+}
 
-        const CURRENT_MARGIN_FOR_ROUNDING: i32 = 1;
-        const CURRENT_WIDTH_OF_THE_BAND: i32 = 2;
-        const CURRENT_DISTANCE_TO_THE_OUTER_EDGE: i32 =
-            CURRENT_MARGIN_FOR_ROUNDING + CURRENT_WIDTH_OF_THE_BAND;
-        let ring_around_the_place = IRect::new(
-            expected_place_on_the_output.x - CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
-            expected_place_on_the_output.y - CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
-            expected_place_on_the_output.w + 2 * CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
-            expected_place_on_the_output.h + 2 * CURRENT_DISTANCE_TO_THE_OUTER_EDGE,
-        );
-        let ring_inside_the_output =
-            get_collision_rec(ring_around_the_place, rect_of_the_output) == ring_around_the_place;
+/// Draws every atlas sprite of `ATLAS_SPRITE_KINDS` in a zoomed view on the GPU of a test, and
+/// checks that no atlas sprite changed the pixels of the output texture in the `band` just
+/// outside its expected place. An atlas sprite the test did not draw, or whose band does not lie
+/// inside the output texture, counts as one that reached the band.
+fn expect_that_no_atlas_sprite_reaches_band_outside_its_place(band: BandOutsideThePlaceKind) {
+    let Some(atlas_sprites_on_output) = draw_every_atlas_sprite_in_zoomed_view_of_test() else {
+        return;
+    };
 
-        const EXPECTED_RING_INSIDE_THE_OUTPUT: bool = true;
-        assert_eq!(
-            ring_inside_the_output, EXPECTED_RING_INSIDE_THE_OUTPUT,
-            "that the ring {ring_around_the_place:?} around the expected place of the atlas sprite {atlas_sprite:?} lies inside the output render target {rect_of_the_output:?} should be {EXPECTED_RING_INSIDE_THE_OUTPUT}, it is {ring_inside_the_output}"
-        );
-
-        let bands_outside_the_place = [
-            IRect::new(
-                ring_around_the_place.x,
-                ring_around_the_place.y,
-                CURRENT_WIDTH_OF_THE_BAND,
-                ring_around_the_place.h,
-            ),
-            IRect::new(
-                expected_place_on_the_output.x
-                    + expected_place_on_the_output.w
-                    + CURRENT_MARGIN_FOR_ROUNDING,
-                ring_around_the_place.y,
-                CURRENT_WIDTH_OF_THE_BAND,
-                ring_around_the_place.h,
-            ),
-            IRect::new(
-                ring_around_the_place.x,
-                ring_around_the_place.y,
-                ring_around_the_place.w,
-                CURRENT_WIDTH_OF_THE_BAND,
-            ),
-            IRect::new(
-                ring_around_the_place.x,
-                expected_place_on_the_output.y
-                    + expected_place_on_the_output.h
-                    + CURRENT_MARGIN_FOR_ROUNDING,
-                ring_around_the_place.w,
-                CURRENT_WIDTH_OF_THE_BAND,
-            ),
-        ];
-        for band_outside_the_place in bands_outside_the_place {
-            let atlas_sprite_reached_band = is_rect_image_different_between_snapshots(
-                &snapshot_with_sprites,
-                &snapshot_without_sprites,
-                band_outside_the_place,
-            );
-
-            const EXPECTED_ATLAS_SPRITE_REACHED_BAND: bool = false;
-            assert_eq!(
-                atlas_sprite_reached_band, EXPECTED_ATLAS_SPRITE_REACHED_BAND,
-                "that the atlas sprite {atlas_sprite:?} changed the pixels of the output render target in the band {band_outside_the_place:?} just outside its expected place {expected_place_on_the_output:?} should be {EXPECTED_ATLAS_SPRITE_REACHED_BAND}, it is {atlas_sprite_reached_band}"
-            );
+    let size_of_the_output = atlas_sprites_on_output.snapshot_with_sprites.size;
+    let mut sprites_that_reach_the_band = Vec::new();
+    for atlas_sprite in ATLAS_SPRITE_KINDS {
+        let band_outside_the_place =
+            read_expected_place_on_output_of_atlas_sprite(&atlas_sprites_on_output, atlas_sprite)
+                .and_then(|expected_place_on_the_output| {
+                    calculate_band_outside_the_place(
+                        expected_place_on_the_output,
+                        band,
+                        size_of_the_output,
+                    )
+                });
+        let atlas_sprite_reached_band =
+            band_outside_the_place.is_none_or(|band_outside_the_place| {
+                is_rect_image_different_between_snapshots(
+                    &atlas_sprites_on_output.snapshot_with_sprites,
+                    &atlas_sprites_on_output.snapshot_without_sprites,
+                    band_outside_the_place,
+                )
+            });
+        if atlas_sprite_reached_band {
+            sprites_that_reach_the_band.push(atlas_sprite);
         }
     }
+
+    const EXPECTED_SPRITES_THAT_REACH_THE_BAND: [AtlasSpriteKind; 0] = [];
+    assert_eq!(
+        sprites_that_reach_the_band, EXPECTED_SPRITES_THAT_REACH_THE_BAND,
+        "the sprites that changed the pixels of the output texture in the band {band:?} just outside their expected place (or were not drawn, or whose band lies outside the output texture) should be {EXPECTED_SPRITES_THAT_REACH_THE_BAND:?}, they are {sprites_that_reach_the_band:?}"
+    );
 }
 
 #[test]
-fn render_test_assert_that_old_tv_effect_reaches_output_render_target() {
+fn render_given_there_is_an_atlas_with_sprites_in_a_zoomed_view_when_every_sprite_is_drawn_at_its_own_place_then_every_sprite_reaches_its_place()
+ {
+    let Some(atlas_sprites_on_output) = draw_every_atlas_sprite_in_zoomed_view_of_test() else {
+        return;
+    };
+
+    let mut sprites_that_miss_their_place = Vec::new();
+    for atlas_sprite in ATLAS_SPRITE_KINDS {
+        let atlas_sprite_reached_its_place =
+            read_expected_place_on_output_of_atlas_sprite(&atlas_sprites_on_output, atlas_sprite)
+                .is_some_and(|expected_place_on_the_output| {
+                    is_rect_image_different_between_snapshots(
+                        &atlas_sprites_on_output.snapshot_with_sprites,
+                        &atlas_sprites_on_output.snapshot_without_sprites,
+                        expected_place_on_the_output,
+                    )
+                });
+        if !atlas_sprite_reached_its_place {
+            sprites_that_miss_their_place.push(atlas_sprite);
+        }
+    }
+
+    const EXPECTED_SPRITES_THAT_MISS_THEIR_PLACE: [AtlasSpriteKind; 0] = [];
+    assert_eq!(
+        sprites_that_miss_their_place, EXPECTED_SPRITES_THAT_MISS_THEIR_PLACE,
+        "the sprites that changed no pixels of the output texture inside their expected place (or were not drawn) should be {EXPECTED_SPRITES_THAT_MISS_THEIR_PLACE:?}, they are {sprites_that_miss_their_place:?}"
+    );
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_in_a_zoomed_view_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_left_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_place(BandOutsideThePlaceKind::Left);
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_in_a_zoomed_view_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_top_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_place(BandOutsideThePlaceKind::Above);
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_in_a_zoomed_view_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_right_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_place(BandOutsideThePlaceKind::Right);
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_in_a_zoomed_view_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_bottom_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_place(BandOutsideThePlaceKind::Below);
+}
+
+#[test]
+fn render_given_world_is_in_startup_scene_when_frame_is_drawn_then_old_tv_pass_draws_frame_onto_output_target()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -345,6 +475,6 @@ fn render_test_assert_that_old_tv_effect_reaches_output_render_target() {
     const EXPECTED_OLD_TV_REACHED_OUTPUT: bool = true;
     assert_eq!(
         old_tv_reached_output, EXPECTED_OLD_TV_REACHED_OUTPUT,
-        "that the old tv pass drew the frame onto the output render target should be {EXPECTED_OLD_TV_REACHED_OUTPUT}, it is {old_tv_reached_output}"
+        "that the old tv pass drew the frame onto the output texture should be {EXPECTED_OLD_TV_REACHED_OUTPUT}, it is {old_tv_reached_output}"
     );
 }

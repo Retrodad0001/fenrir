@@ -1,4 +1,4 @@
-use fenrir_utils::graphics::{FRAME_FORMAT, SpriteInstance};
+use fenrir_utils::graphics::{FRAME_FORMAT, Gpu, SpriteInstance};
 use fenrir_utils::math::{FIXED_POINT_ONE, METER};
 use fenrir_utils::test_helpers::{create_gpu_of_the_test, download_texture_into_a_snapshot};
 use fenrir_utils::types::{FRect, ICircle, IRect};
@@ -25,23 +25,27 @@ use crate::test_helper::{
 };
 use crate::{draw, try_initialize};
 
-#[must_use]
-fn count_sprites_of_ball(
-    sprites: &[SpriteInstance],
-    sprites_bloomed: &[SpriteInstance],
-    layer_size: IVec2,
-) -> usize {
-    let instance_lists_sprites: [&[SpriteInstance]; 2] = [sprites, sprites_bloomed];
-
-    count_sprites_of_atlas_sprite(layer_size, &instance_lists_sprites, AtlasSpriteKind::Ball0)
+/// The world of the game scene a test draws.
+#[derive(Clone, Copy, Debug)]
+enum WorldOfTestKind {
+    /// A game with the ball right of the view of the camera of the game and the player paddle
+    /// blooming.
+    BallRightOfTheView,
+    /// A lost game with the ball low on the field and the player paddle blooming.
+    LostWithBloomingPlayerPaddle,
+    /// A lost game with the ball low on the field and no bloom.
+    LostWithoutBloom,
 }
 
-#[test]
-#[expect(clippy::too_many_lines, reason = "same steps as the Odin test")]
-fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
-    let gpu_of_the_test = create_gpu_of_the_test();
+/// Sets the game of a test up on the GPU of the test with the world of the game scene of the
+/// kind, and draws it.
+#[must_use]
+fn draw_world_of_game_scene_of_test(
+    gpu_of_the_test: Option<&Gpu>,
+    world_of_test: WorldOfTestKind,
+) -> Option<GameInfo<'_>> {
     let mut game = GameInfo::new(describe_render_configuration());
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
+    let game_initialized = gpu_of_the_test.is_some_and(|gpu| {
         try_initialize(
             &mut game,
             TITLE_LOG_OF_THE_TESTS,
@@ -54,12 +58,10 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
     game.current_scene = Some(SceneKind::Game(create_scene_game_state(
         SceneGameMenuChoiceKind::StartGame,
     )));
-    let Some(scene_state) = read_scene_state_in_game_scene(
+    let scene_state = read_scene_state_in_game_scene(
         &mut game.current_scene,
         "the world of the test is created in the game scene",
-    ) else {
-        return;
-    };
+    )?;
 
     const CURRENT_PADDLE_SIZE: IVec2 = IVec2::new(meters(0.32), 2 * METER);
     const CURRENT_PADDLE_Y: i32 = 4 * METER;
@@ -91,8 +93,16 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
         5 * METER,
     );
 
-    const CURRENT_BALL_RIGHT_OF_THE_VIEW: IVec2 = IVec2::new(25 * METER, 9 * METER);
-    scene_state.world_state.ball.collider.center = CURRENT_BALL_RIGHT_OF_THE_VIEW;
+    match world_of_test {
+        WorldOfTestKind::BallRightOfTheView => {
+            const CURRENT_BALL_RIGHT_OF_THE_VIEW: IVec2 = IVec2::new(25 * METER, 9 * METER);
+            scene_state.world_state.ball.collider.center = CURRENT_BALL_RIGHT_OF_THE_VIEW;
+        }
+        WorldOfTestKind::LostWithBloomingPlayerPaddle | WorldOfTestKind::LostWithoutBloom => {
+            const CURRENT_BALL_Y: i32 = 9 * METER;
+            scene_state.world_state.ball.collider.center.y = CURRENT_BALL_Y;
+        }
+    }
     scene_state.world_state.wall_above = IRect::new(-METER, -METER, meters(21.2), METER);
     scene_state.world_state.wall_below = IRect::new(-METER, meters(10.8), meters(21.2), METER);
     scene_state.world_state.wall_left = IRect::new(-METER, 0, METER, meters(10.8));
@@ -101,13 +111,27 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
     const CURRENT_SHAKE: i32 = 0;
     scene_state.shake = CURRENT_SHAKE;
 
-    const CURRENT_PLAYER_BLOOM: i32 = FIXED_POINT_ONE;
-    scene_state.player_bloom = CURRENT_PLAYER_BLOOM;
+    const CURRENT_PLAYER_BLOOM_FULL: i32 = FIXED_POINT_ONE;
+    const CURRENT_PLAYER_BLOOM_NONE: i32 = 0;
+    scene_state.player_bloom = match world_of_test {
+        WorldOfTestKind::BallRightOfTheView | WorldOfTestKind::LostWithBloomingPlayerPaddle => {
+            CURRENT_PLAYER_BLOOM_FULL
+        }
+        WorldOfTestKind::LostWithoutBloom => CURRENT_PLAYER_BLOOM_NONE,
+    };
 
     const CURRENT_AI_BLOOM: i32 = 0;
     scene_state.ai_bloom = CURRENT_AI_BLOOM;
 
-    const CURRENT_SECONDS_OF_THE_CULLING: f32 = 0.0;
+    match world_of_test {
+        WorldOfTestKind::BallRightOfTheView => {}
+        WorldOfTestKind::LostWithBloomingPlayerPaddle | WorldOfTestKind::LostWithoutBloom => {
+            const CURRENT_STATUS: GameStatusKind = GameStatusKind::Lost;
+            game.status = CURRENT_STATUS;
+        }
+    }
+
+    const CURRENT_SECONDS: f32 = 0.0;
     draw(
         &mut game.renderer,
         game.camera,
@@ -118,12 +142,21 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
         game.status,
         &game.render_configuration,
         &game.render_configuration.font_page.glyphs,
-        CURRENT_SECONDS_OF_THE_CULLING,
+        CURRENT_SECONDS,
         PreviousTick::default(),
         1.0,
         &mut game.debug_info,
     );
 
+    Some(game)
+}
+
+/// Returns how many sprites of the atlas sprite the drawn world of the game of a test records.
+#[must_use]
+fn count_sprites_of_atlas_sprite_in_world(
+    game: &GameInfo<'_>,
+    atlas_sprite: AtlasSpriteKind,
+) -> usize {
     let layer_size = game
         .renderer
         .atlases
@@ -133,21 +166,106 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
         &game.renderer.world.sprites,
         &game.renderer.world.sprites_bloomed,
     ];
-    let count_sprites_of_the_paddles = count_sprites_of_atlas_sprite(
-        layer_size,
-        &instance_lists_sprites,
-        AtlasSpriteKind::Paddle0,
-    );
-    assert!(
-        count_sprites_of_the_paddles >= 1,
-        "a paddle inside the view of the camera of the game records a sprite, the paddles recorded {count_sprites_of_the_paddles}"
-    );
 
-    let count_sprites_of_the_ball = count_sprites_of_ball(
+    count_sprites_of_atlas_sprite(layer_size, &instance_lists_sprites, atlas_sprite)
+}
+
+/// Draws the lost game scene with the blooming player paddle on the GPU of a test, and checks
+/// that it records at least one sprite of the atlas sprite.
+fn expect_that_lost_game_scene_with_blooming_player_paddle_records_sprite(
+    atlas_sprite: AtlasSpriteKind,
+) {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let Some(game) = draw_world_of_game_scene_of_test(
+        gpu_of_the_test.as_ref(),
+        WorldOfTestKind::LostWithBloomingPlayerPaddle,
+    ) else {
+        return;
+    };
+
+    let count_sprites_of_the_frame = count_sprites_of_atlas_sprite_in_world(&game, atlas_sprite);
+
+    const EXPECTED_SPRITES_AT_LEAST: usize = 1;
+    assert!(
+        count_sprites_of_the_frame >= EXPECTED_SPRITES_AT_LEAST,
+        "the sprites of the atlas sprite {atlas_sprite:?} the lost game scene records should be at least {EXPECTED_SPRITES_AT_LEAST}, it recorded {count_sprites_of_the_frame}"
+    );
+}
+
+/// Draws the world of the game scene of the kind on the GPU of a test, reads the frame texture
+/// back, and checks that every sprite of the scene reached its pixels.
+fn expect_that_every_sprite_of_game_scene_reached_pixels_of_frame(world_of_test: WorldOfTestKind) {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let Some(game) = draw_world_of_game_scene_of_test(gpu_of_the_test.as_ref(), world_of_test)
+    else {
+        return;
+    };
+    let Some(gpu) = gpu_of_the_test.as_ref() else {
+        return;
+    };
+
+    let snapshot_frame = game
+        .renderer
+        .world
+        .target
+        .as_ref()
+        .and_then(|world_target| {
+            download_texture_into_a_snapshot(
+                FRAME_FORMAT,
+                gpu,
+                world_target,
+                game.renderer.frame_size,
+            )
+        });
+    assert!(snapshot_frame.is_some(), "the frame texture is read back");
+    let snapshot_frame = snapshot_frame.unwrap_or_default();
+
+    expect_that_every_sprite_of_scene_reached_pixels(
         &game.renderer.world.sprites,
         &game.renderer.world.sprites_bloomed,
-        layer_size,
+        &game.renderer.world.waves,
+        &game.renderer.ui.glyphs,
+        game.camera,
+        game.render_configuration.projection_size,
+        "game",
+        &snapshot_frame,
     );
+}
+
+#[test]
+fn render_given_paddles_are_inside_view_of_game_camera_when_game_scene_is_drawn_then_paddle_sprite_is_recorded()
+ {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let Some(game) = draw_world_of_game_scene_of_test(
+        gpu_of_the_test.as_ref(),
+        WorldOfTestKind::BallRightOfTheView,
+    ) else {
+        return;
+    };
+
+    let count_sprites_of_the_paddles =
+        count_sprites_of_atlas_sprite_in_world(&game, AtlasSpriteKind::Paddle0);
+
+    const EXPECTED_SPRITES_OF_THE_PADDLES_AT_LEAST: usize = 1;
+    assert!(
+        count_sprites_of_the_paddles >= EXPECTED_SPRITES_OF_THE_PADDLES_AT_LEAST,
+        "the sprites the paddles inside the view of the camera of the game record should be at least {EXPECTED_SPRITES_OF_THE_PADDLES_AT_LEAST}, they recorded {count_sprites_of_the_paddles}"
+    );
+}
+
+#[test]
+fn render_given_ball_is_right_of_view_of_game_camera_when_game_scene_is_drawn_then_ball_sprite_is_not_recorded()
+ {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let Some(game) = draw_world_of_game_scene_of_test(
+        gpu_of_the_test.as_ref(),
+        WorldOfTestKind::BallRightOfTheView,
+    ) else {
+        return;
+    };
+
+    let count_sprites_of_the_ball =
+        count_sprites_of_atlas_sprite_in_world(&game, AtlasSpriteKind::Ball0);
 
     const EXPECTED_SPRITES_OF_THE_BALL: usize = 0;
     assert_eq!(
@@ -157,294 +275,106 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "same steps as the Odin test")]
-fn render_test_assert_that_every_sprite_of_scene_game_reaches_screen() {
+fn render_given_lost_game_scene_with_blooming_player_paddle_when_it_is_drawn_then_every_sprite_lies_inside_window()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
-    let mut game = GameInfo::new(describe_render_configuration());
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
-        try_initialize(
-            &mut game,
-            TITLE_LOG_OF_THE_TESTS,
-            GraphicsKind::Headless(gpu),
-        )
-        .is_some()
-    });
-    assert!(game_initialized, "the game of the test is set up");
-    let Some(gpu) = gpu_of_the_test.as_ref() else {
-        return;
-    };
-
-    game.current_scene = Some(SceneKind::Game(create_scene_game_state(
-        SceneGameMenuChoiceKind::StartGame,
-    )));
-    let Some(scene_state) = read_scene_state_in_game_scene(
-        &mut game.current_scene,
-        "the world of the test is created in the game scene",
+    let Some(game) = draw_world_of_game_scene_of_test(
+        gpu_of_the_test.as_ref(),
+        WorldOfTestKind::LostWithBloomingPlayerPaddle,
     ) else {
         return;
     };
 
-    const CURRENT_PADDLE_SIZE: IVec2 = IVec2::new(meters(0.32), 2 * METER);
-    const CURRENT_PADDLE_Y: i32 = 4 * METER;
-    scene_state.world_state.player_paddle = Paddle::new(
-        IRect::new(
-            meters(0.6),
-            CURRENT_PADDLE_Y,
-            CURRENT_PADDLE_SIZE.x,
-            CURRENT_PADDLE_SIZE.y,
-        ),
-        IVec2::new(0, 0),
-        6 * METER,
-        0,
-    );
-    scene_state.world_state.ai_paddle = Paddle::new(
-        IRect::new(
-            meters(18.28),
-            CURRENT_PADDLE_Y,
-            CURRENT_PADDLE_SIZE.x,
-            CURRENT_PADDLE_SIZE.y,
-        ),
-        IVec2::new(0, 0),
-        meters(2.5),
-        0,
-    );
-    scene_state.world_state.ball = Ball::new(
-        ICircle::new(IVec2::new(meters(9.6), meters(5.4)), meters(0.16)),
-        IVec2::new(0, 0),
-        5 * METER,
-    );
-
-    const CURRENT_BALL_Y: i32 = 9 * METER;
-    scene_state.world_state.ball.collider.center.y = CURRENT_BALL_Y;
-    scene_state.world_state.wall_above = IRect::new(-METER, -METER, meters(21.2), METER);
-    scene_state.world_state.wall_below = IRect::new(-METER, meters(10.8), meters(21.2), METER);
-    scene_state.world_state.wall_left = IRect::new(-METER, 0, METER, meters(10.8));
-    scene_state.world_state.wall_right = IRect::new(meters(19.2), 0, METER, meters(10.8));
-
-    const CURRENT_SHAKE: i32 = 0;
-    scene_state.shake = CURRENT_SHAKE;
-
-    const CURRENT_PLAYER_BLOOM: i32 = FIXED_POINT_ONE;
-    scene_state.player_bloom = CURRENT_PLAYER_BLOOM;
-
-    const CURRENT_AI_BLOOM: i32 = 0;
-    scene_state.ai_bloom = CURRENT_AI_BLOOM;
-
-    const CURRENT_STATUS: GameStatusKind = GameStatusKind::Lost;
-    game.status = CURRENT_STATUS;
-
-    const CURRENT_SECONDS: f32 = 0.0;
-    draw(
-        &mut game.renderer,
-        game.camera,
-        game.current_scene.as_ref(),
-        game.level,
-        game.wins,
-        game.settings.wins_per_level,
-        game.status,
-        &game.render_configuration,
-        &game.render_configuration.font_page.glyphs,
-        CURRENT_SECONDS,
-        PreviousTick::default(),
-        1.0,
-        &mut game.debug_info,
-    );
-
-    let snapshot_frame = game
-        .renderer
-        .world
-        .target
-        .as_ref()
-        .and_then(|world_target| {
-            download_texture_into_a_snapshot(
-                FRAME_FORMAT,
-                gpu,
-                world_target,
-                game.renderer.frame_size,
-            )
-        });
-    assert!(snapshot_frame.is_some(), "the frame texture is read back");
-    let snapshot_frame = snapshot_frame.unwrap_or_default();
-
-    assert!(
-        is_every_sprite_inside_window(
-            &game.renderer.world.sprites,
-            &game.renderer.world.sprites_bloomed,
-            &game.renderer.world.waves,
-            &game.renderer.ui.glyphs,
-            game.camera,
-            game.render_configuration.projection_size,
-        ),
-        "every sprite of the game scene lies inside the window under the camera of the game"
-    );
-
-    let layer_size = game
-        .renderer
-        .atlases
-        .as_ref()
-        .map_or(IVec2::ZERO, |atlases| atlases.layer_size);
-    let instance_lists_sprites: [&[SpriteInstance]; 2] = [
-        &game.renderer.world.sprites,
-        &game.renderer.world.sprites_bloomed,
-    ];
-    for atlas_sprite in [AtlasSpriteKind::Paddle0, AtlasSpriteKind::Ball0] {
-        let count_sprites_of_the_frame =
-            count_sprites_of_atlas_sprite(layer_size, &instance_lists_sprites, atlas_sprite);
-        assert!(
-            count_sprites_of_the_frame >= 1,
-            "the game scene records a sprite of the atlas sprite {atlas_sprite:?}, it recorded {count_sprites_of_the_frame}"
-        );
-    }
-
-    expect_that_every_sprite_of_scene_reached_pixels(
+    let every_sprite_inside_window = is_every_sprite_inside_window(
         &game.renderer.world.sprites,
         &game.renderer.world.sprites_bloomed,
         &game.renderer.world.waves,
         &game.renderer.ui.glyphs,
         game.camera,
         game.render_configuration.projection_size,
-        "game",
-        &snapshot_frame,
+    );
+
+    const EXPECTED_EVERY_SPRITE_INSIDE_WINDOW: bool = true;
+    assert_eq!(
+        every_sprite_inside_window, EXPECTED_EVERY_SPRITE_INSIDE_WINDOW,
+        "that every sprite of the game scene lies inside the window under the camera of the game should be {EXPECTED_EVERY_SPRITE_INSIDE_WINDOW}, it is {every_sprite_inside_window}"
     );
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "same steps as the Odin test")]
-fn render_test_assert_that_lost_game_of_scene_game_reaches_screen() {
-    let gpu_of_the_test = create_gpu_of_the_test();
-    let mut game = GameInfo::new(describe_render_configuration());
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
-        try_initialize(
-            &mut game,
-            TITLE_LOG_OF_THE_TESTS,
-            GraphicsKind::Headless(gpu),
-        )
-        .is_some()
-    });
-    assert!(game_initialized, "the game of the test is set up");
-    let Some(gpu) = gpu_of_the_test.as_ref() else {
-        return;
-    };
+fn render_given_lost_game_scene_with_blooming_player_paddle_when_it_is_drawn_then_paddle_sprite_is_recorded()
+ {
+    expect_that_lost_game_scene_with_blooming_player_paddle_records_sprite(
+        AtlasSpriteKind::Paddle0,
+    );
+}
 
-    game.current_scene = Some(SceneKind::Game(create_scene_game_state(
-        SceneGameMenuChoiceKind::StartGame,
-    )));
-    let Some(scene_state) = read_scene_state_in_game_scene(
-        &mut game.current_scene,
-        "the world of the test is created in the game scene",
+#[test]
+fn render_given_lost_game_scene_with_blooming_player_paddle_when_it_is_drawn_then_ball_sprite_is_recorded()
+ {
+    expect_that_lost_game_scene_with_blooming_player_paddle_records_sprite(AtlasSpriteKind::Ball0);
+}
+
+#[test]
+fn render_given_lost_game_scene_with_blooming_player_paddle_when_it_is_drawn_then_every_sprite_reaches_pixels_of_frame()
+ {
+    expect_that_every_sprite_of_game_scene_reached_pixels_of_frame(
+        WorldOfTestKind::LostWithBloomingPlayerPaddle,
+    );
+}
+
+#[test]
+fn render_given_lost_game_scene_without_bloom_when_it_is_drawn_then_ai_paddle_records_a_wave_sprite()
+ {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let Some(game) = draw_world_of_game_scene_of_test(
+        gpu_of_the_test.as_ref(),
+        WorldOfTestKind::LostWithoutBloom,
     ) else {
         return;
     };
 
-    const CURRENT_PADDLE_SIZE: IVec2 = IVec2::new(meters(0.32), 2 * METER);
-    const CURRENT_PADDLE_Y: i32 = 4 * METER;
-    scene_state.world_state.player_paddle = Paddle::new(
-        IRect::new(
-            meters(0.6),
-            CURRENT_PADDLE_Y,
-            CURRENT_PADDLE_SIZE.x,
-            CURRENT_PADDLE_SIZE.y,
-        ),
-        IVec2::new(0, 0),
-        6 * METER,
-        0,
-    );
-    scene_state.world_state.ai_paddle = Paddle::new(
-        IRect::new(
-            meters(18.28),
-            CURRENT_PADDLE_Y,
-            CURRENT_PADDLE_SIZE.x,
-            CURRENT_PADDLE_SIZE.y,
-        ),
-        IVec2::new(0, 0),
-        meters(2.5),
-        0,
-    );
-    scene_state.world_state.ball = Ball::new(
-        ICircle::new(IVec2::new(meters(9.6), meters(5.4)), meters(0.16)),
-        IVec2::new(0, 0),
-        5 * METER,
-    );
-
-    const CURRENT_BALL_Y: i32 = 9 * METER;
-    scene_state.world_state.ball.collider.center.y = CURRENT_BALL_Y;
-    scene_state.world_state.wall_above = IRect::new(-METER, -METER, meters(21.2), METER);
-    scene_state.world_state.wall_below = IRect::new(-METER, meters(10.8), meters(21.2), METER);
-    scene_state.world_state.wall_left = IRect::new(-METER, 0, METER, meters(10.8));
-    scene_state.world_state.wall_right = IRect::new(meters(19.2), 0, METER, meters(10.8));
-
-    const CURRENT_SHAKE: i32 = 0;
-    scene_state.shake = CURRENT_SHAKE;
-
-    const CURRENT_PLAYER_BLOOM: i32 = 0;
-    scene_state.player_bloom = CURRENT_PLAYER_BLOOM;
-
-    const CURRENT_AI_BLOOM: i32 = 0;
-    scene_state.ai_bloom = CURRENT_AI_BLOOM;
-
-    const CURRENT_STATUS: GameStatusKind = GameStatusKind::Lost;
-    game.status = CURRENT_STATUS;
-
-    const CURRENT_SECONDS: f32 = 0.0;
-    draw(
-        &mut game.renderer,
-        game.camera,
-        game.current_scene.as_ref(),
-        game.level,
-        game.wins,
-        game.settings.wins_per_level,
-        game.status,
-        &game.render_configuration,
-        &game.render_configuration.font_page.glyphs,
-        CURRENT_SECONDS,
-        PreviousTick::default(),
-        1.0,
-        &mut game.debug_info,
-    );
-
-    let snapshot_frame = game
-        .renderer
-        .world
-        .target
-        .as_ref()
-        .and_then(|world_target| {
-            download_texture_into_a_snapshot(
-                FRAME_FORMAT,
-                gpu,
-                world_target,
-                game.renderer.frame_size,
-            )
-        });
-    assert!(snapshot_frame.is_some(), "the frame texture is read back");
-    let snapshot_frame = snapshot_frame.unwrap_or_default();
-
     let count_wave_sprites = count_sprites_of_atlas_layer(&game.renderer.world.waves, ATLAS_INDEX);
+
+    const EXPECTED_WAVE_SPRITES_AT_LEAST: usize = 1;
+    assert!(
+        count_wave_sprites >= EXPECTED_WAVE_SPRITES_AT_LEAST,
+        "the sprites the ai paddle of the lost game records through the wave pipeline should be at least {EXPECTED_WAVE_SPRITES_AT_LEAST}, it records {count_wave_sprites}"
+    );
+}
+
+#[test]
+fn render_given_lost_game_scene_without_bloom_when_it_is_drawn_then_marked_menu_item_records_a_wave_glyph()
+ {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let Some(game) = draw_world_of_game_scene_of_test(
+        gpu_of_the_test.as_ref(),
+        WorldOfTestKind::LostWithoutBloom,
+    ) else {
+        return;
+    };
+
     let count_wave_glyphs =
         count_sprites_of_atlas_layer(&game.renderer.world.waves, FONT_PAGE_INDEX);
 
     const EXPECTED_WAVE_GLYPHS_AT_LEAST: usize = 1;
-    const EXPECTED_WAVE_SPRITES_AT_LEAST: usize = 1;
     assert!(
-        count_wave_sprites >= EXPECTED_WAVE_SPRITES_AT_LEAST
-            && count_wave_glyphs >= EXPECTED_WAVE_GLYPHS_AT_LEAST,
-        "the ai paddle and the marked menu item of the lost game should record at least {EXPECTED_WAVE_SPRITES_AT_LEAST} sprite and {EXPECTED_WAVE_GLYPHS_AT_LEAST} glyph through the wave pipeline, they record {count_wave_sprites} and {count_wave_glyphs}"
+        count_wave_glyphs >= EXPECTED_WAVE_GLYPHS_AT_LEAST,
+        "the glyphs the marked menu item of the lost game records through the wave pipeline should be at least {EXPECTED_WAVE_GLYPHS_AT_LEAST}, it records {count_wave_glyphs}"
     );
+}
 
-    expect_that_every_sprite_of_scene_reached_pixels(
-        &game.renderer.world.sprites,
-        &game.renderer.world.sprites_bloomed,
-        &game.renderer.world.waves,
-        &game.renderer.ui.glyphs,
-        game.camera,
-        game.render_configuration.projection_size,
-        "game",
-        &snapshot_frame,
+#[test]
+fn render_given_lost_game_scene_without_bloom_when_it_is_drawn_then_every_sprite_reaches_pixels_of_frame()
+ {
+    expect_that_every_sprite_of_game_scene_reached_pixels_of_frame(
+        WorldOfTestKind::LostWithoutBloom,
     );
 }
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "same steps as the Odin test")]
-fn render_test_assert_that_shaking_ai_paddle_reaches_pixels_right_of_its_place_that_resting_one_does_not()
+fn render_given_ai_paddle_is_at_rest_when_it_is_drawn_with_full_shake_then_it_reaches_pixels_right_of_its_place()
  {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
@@ -630,7 +560,7 @@ fn render_test_assert_that_shaking_ai_paddle_reaches_pixels_right_of_its_place_t
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "same steps as the Odin test")]
-fn render_test_assert_that_shaking_player_paddle_reaches_pixels_right_of_its_place_that_resting_one_does_not()
+fn render_given_player_paddle_is_at_rest_when_it_is_drawn_with_full_shake_then_it_reaches_pixels_right_of_its_place()
  {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());

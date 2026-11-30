@@ -1,4 +1,4 @@
-use fenrir_utils::graphics::FRAME_FORMAT;
+use fenrir_utils::graphics::{FRAME_FORMAT, Gpu};
 use fenrir_utils::test_helpers::{create_gpu_of_the_test, download_texture_into_a_snapshot};
 
 use crate::core_game_info::GameInfo;
@@ -10,11 +10,11 @@ use crate::test_helper::{
 };
 use crate::{draw, try_initialize};
 
-#[test]
-fn render_test_assert_that_every_sprite_of_scene_startup_reaches_screen() {
-    let gpu_of_the_test = create_gpu_of_the_test();
+/// Sets the game of a test up on the GPU of the test in the startup scene, and draws it.
+#[must_use]
+fn draw_startup_scene_of_test(gpu_of_the_test: Option<&Gpu>) -> GameInfo<'_> {
     let mut game = GameInfo::new(describe_render_configuration());
-    let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
+    let game_initialized = gpu_of_the_test.is_some_and(|gpu| {
         try_initialize(
             &mut game,
             TITLE_LOG_OF_THE_TESTS,
@@ -23,9 +23,6 @@ fn render_test_assert_that_every_sprite_of_scene_startup_reaches_screen() {
         .is_some()
     });
     assert!(game_initialized, "the game of the test is set up");
-    let Some(gpu) = gpu_of_the_test.as_ref() else {
-        return;
-    };
 
     const CURRENT_SECONDS: f32 = 0.0;
     draw(
@@ -44,6 +41,39 @@ fn render_test_assert_that_every_sprite_of_scene_startup_reaches_screen() {
         &mut game.debug_info,
     );
 
+    game
+}
+
+#[test]
+fn render_given_world_is_in_startup_scene_when_it_is_drawn_then_every_sprite_lies_inside_window() {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let game = draw_startup_scene_of_test(gpu_of_the_test.as_ref());
+
+    let every_sprite_inside_window = is_every_sprite_inside_window(
+        &game.renderer.world.sprites,
+        &game.renderer.world.sprites_bloomed,
+        &game.renderer.world.waves,
+        &game.renderer.ui.glyphs,
+        game.camera,
+        game.render_configuration.projection_size,
+    );
+
+    const EXPECTED_EVERY_SPRITE_INSIDE_WINDOW: bool = true;
+    assert_eq!(
+        every_sprite_inside_window, EXPECTED_EVERY_SPRITE_INSIDE_WINDOW,
+        "that every sprite of the startup scene lies inside the window under the camera of the game should be {EXPECTED_EVERY_SPRITE_INSIDE_WINDOW}, it is {every_sprite_inside_window}"
+    );
+}
+
+#[test]
+fn render_given_world_is_in_startup_scene_when_it_is_drawn_then_every_sprite_reaches_pixels_of_frame()
+ {
+    let gpu_of_the_test = create_gpu_of_the_test();
+    let game = draw_startup_scene_of_test(gpu_of_the_test.as_ref());
+    let Some(gpu) = gpu_of_the_test.as_ref() else {
+        return;
+    };
+
     let snapshot_frame = game
         .renderer
         .world
@@ -59,18 +89,6 @@ fn render_test_assert_that_every_sprite_of_scene_startup_reaches_screen() {
         });
     assert!(snapshot_frame.is_some(), "the frame texture is read back");
     let snapshot_frame = snapshot_frame.unwrap_or_default();
-
-    assert!(
-        is_every_sprite_inside_window(
-            &game.renderer.world.sprites,
-            &game.renderer.world.sprites_bloomed,
-            &game.renderer.world.waves,
-            &game.renderer.ui.glyphs,
-            game.camera,
-            game.render_configuration.projection_size,
-        ),
-        "every sprite of the startup scene lies inside the window under the camera of the game"
-    );
 
     expect_that_every_sprite_of_scene_reached_pixels(
         &game.renderer.world.sprites,

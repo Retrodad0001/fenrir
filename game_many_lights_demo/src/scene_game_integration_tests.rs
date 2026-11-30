@@ -10,7 +10,7 @@ use glam::{IVec2, Vec2};
 use crate::atlas_generated::{ATLAS_SPRITE_KINDS, AtlasSpriteKind};
 use crate::atlas_sprites_generated::frame_of_sprite;
 use crate::core_game_info::GameInfo;
-use crate::core_game_settings::convert_meters_to_world_units as meters;
+use crate::core_game_settings::{GameSettings, convert_meters_to_world_units as meters};
 use crate::core_graphics::{read_gpu_of_game, read_layer_size_of_atlases};
 use crate::core_logging::stop_logging;
 use crate::core_rendering::{
@@ -22,9 +22,11 @@ use crate::scene_game::{
     scene_game_render_frame,
 };
 use crate::test_helper::{
-    CURRENT_FRAMES_BEFORE_THE_SNAPSHOT, InstanceListOfTest, LightAndWallOfTest, add_light_to_world,
-    add_wall_to_world, calculate_place_covered_by_instance, calculate_place_on_screen,
-    draw_and_read_window_into_a_snapshot, expect_that_every_atlas_sprite_reached_pixels,
+    CURRENT_FRAMES_BEFORE_THE_SNAPSHOT, DrawnFrameOfTest, InstanceListOfTest, LightAndWallOfTest,
+    add_light_to_world, add_wall_to_world, calculate_place_covered_by_instance,
+    calculate_place_on_screen, draw_and_read_window_into_a_drawn_frame,
+    draw_and_read_window_into_a_snapshot, expect_that_every_atlas_sprite_is_recorded,
+    expect_that_every_atlas_sprite_reached_pixels,
     expect_that_every_entity_of_world_reached_pixels,
     expect_that_every_list_of_scene_recorded_instances,
     expect_that_every_sprite_lies_inside_window, expect_that_every_sprite_of_scene_reached_pixels,
@@ -112,8 +114,20 @@ fn read_collider_of_wall(world_state: &SceneGameSimulationState, wall_id: usize)
         .map_or_else(IRect::default, |wall| wall.collider)
 }
 
-#[test]
-fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
+/// What the frame of the test with a wall inside and a wall beside the view of the camera of the
+/// game recorded for each wall.
+#[derive(Clone, Copy, Debug)]
+struct WallsInsideAndBesideViewOfTest {
+    place_of_the_wall_inside: FRect,
+    instances_of_the_wall_inside: usize,
+    place_of_the_wall_beside: FRect,
+    instances_of_the_wall_beside: usize,
+}
+
+/// Sets the demo of the test up on the GPU, adds a wall inside and a wall beside the view of the
+/// camera of the game, draws a frame and counts the overlay instances on each wall.
+#[must_use]
+fn draw_walls_inside_and_beside_view_of_test() -> Option<WallsInsideAndBesideViewOfTest> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -129,9 +143,7 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
         world_state_game.is_some(),
         "the world of the test switches to the game scene"
     );
-    let Some(world_state_game) = world_state_game else {
-        return;
-    };
+    let world_state_game = world_state_game?;
 
     const CURRENT_CORNER_OF_THE_WALL_BESIDE_THE_VIEW: IVec2 = IVec2::new(meters(21.0), meters(5.0));
     const CURRENT_CORNER_OF_THE_WALL_INSIDE_THE_VIEW: IVec2 = IVec2::new(meters(5.0), meters(5.0));
@@ -161,31 +173,111 @@ fn integration_assert_that_entity_outside_game_camera_is_not_drawn() {
     draw(&mut game, 1.0);
 
     let [place_of_the_wall_inside, place_of_the_wall_beside] = places_of_the_walls;
-    let instances_of_the_wall_inside = count_overlay_instances_on_place_of_world(
-        &game.renderer.overlay.sprites,
+    let result = WallsInsideAndBesideViewOfTest {
         place_of_the_wall_inside,
-    );
-    assert!(
-        instances_of_the_wall_inside > 0,
-        "the wall at {place_of_the_wall_inside:?} inside the view of the camera of the game records an instance, it records {instances_of_the_wall_inside}"
-    );
-
-    let instances_of_the_wall_beside = count_overlay_instances_on_place_of_world(
-        &game.renderer.overlay.sprites,
+        instances_of_the_wall_inside: count_overlay_instances_on_place_of_world(
+            &game.renderer.overlay.sprites,
+            place_of_the_wall_inside,
+        ),
         place_of_the_wall_beside,
-    );
-
-    const EXPECTED_INSTANCES_OF_THE_WALL_BESIDE: usize = 0;
-    assert_eq!(
-        instances_of_the_wall_beside, EXPECTED_INSTANCES_OF_THE_WALL_BESIDE,
-        "the wall at {place_of_the_wall_beside:?} beside the view of the camera of the game should record {EXPECTED_INSTANCES_OF_THE_WALL_BESIDE} instances, it records {instances_of_the_wall_beside}"
-    );
+        instances_of_the_wall_beside: count_overlay_instances_on_place_of_world(
+            &game.renderer.overlay.sprites,
+            place_of_the_wall_beside,
+        ),
+    };
 
     stop_logging();
+
+    Some(result)
 }
 
 #[test]
-fn integration_assert_that_every_list_of_scene_game_records_instances() {
+fn render_given_wall_inside_and_wall_beside_view_of_game_camera_when_frame_is_drawn_then_wall_inside_view_records_an_overlay_instance()
+ {
+    let Some(walls) = draw_walls_inside_and_beside_view_of_test() else {
+        return;
+    };
+
+    const EXPECTED_INSTANCES_OF_THE_WALL_INSIDE_AT_LEAST: usize = 1;
+    assert!(
+        walls.instances_of_the_wall_inside >= EXPECTED_INSTANCES_OF_THE_WALL_INSIDE_AT_LEAST,
+        "the wall at {:?} inside the view of the camera of the game should record at least {EXPECTED_INSTANCES_OF_THE_WALL_INSIDE_AT_LEAST} instance, it records {}",
+        walls.place_of_the_wall_inside,
+        walls.instances_of_the_wall_inside
+    );
+}
+
+#[test]
+fn render_given_wall_inside_and_wall_beside_view_of_game_camera_when_frame_is_drawn_then_wall_beside_view_records_no_overlay_instance()
+ {
+    let Some(walls) = draw_walls_inside_and_beside_view_of_test() else {
+        return;
+    };
+
+    const EXPECTED_INSTANCES_OF_THE_WALL_BESIDE: usize = 0;
+    assert_eq!(
+        walls.instances_of_the_wall_beside, EXPECTED_INSTANCES_OF_THE_WALL_BESIDE,
+        "the wall at {:?} beside the view of the camera of the game should record {EXPECTED_INSTANCES_OF_THE_WALL_BESIDE} instances, it records {}",
+        walls.place_of_the_wall_beside, walls.instances_of_the_wall_beside
+    );
+}
+
+/// Adds the all around light and the torch to a world, each with a wall below it.
+fn add_all_around_light_torch_and_their_walls_to_world(
+    world_state: &mut SceneGameSimulationState,
+    game_settings: GameSettings,
+) {
+    const CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT: IVec2 = IVec2::new(meters(6.0), meters(5.4));
+    const CURRENT_CENTER_OF_THE_TORCH: IVec2 = IVec2::new(meters(14.0), meters(5.4));
+    let lights_and_walls = [
+        LightAndWallOfTest {
+            center: CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT,
+            velocity: IVec2::new(game_settings.light_speed_slowest_meters_per_second, 0),
+            size_of_the_wall: IVec2::new(game_settings.wall_length, game_settings.wall_thickness),
+        },
+        LightAndWallOfTest {
+            center: CURRENT_CENTER_OF_THE_TORCH,
+            velocity: IVec2::new(0, game_settings.light_speed_slowest_meters_per_second),
+            size_of_the_wall: IVec2::new(game_settings.wall_thickness, game_settings.wall_length),
+        },
+    ];
+    for light_and_wall in lights_and_walls {
+        add_light_to_world(
+            &mut world_state.lights,
+            &mut world_state.light_count,
+            light_and_wall.center,
+            light_and_wall.velocity,
+            game_settings.light_size,
+        );
+
+        const CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL: i32 = meters(0.64);
+        add_wall_to_world(
+            &mut world_state.walls,
+            &mut world_state.wall_count,
+            IRect::new(
+                light_and_wall.center.x - light_and_wall.size_of_the_wall.x / 2,
+                light_and_wall.center.y
+                    + game_settings.light_size / 2
+                    + CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL,
+                light_and_wall.size_of_the_wall.x,
+                light_and_wall.size_of_the_wall.y,
+            ),
+        );
+    }
+}
+
+/// A list of instances the game scene records.
+#[derive(Clone, Copy, Debug)]
+enum ListOfGameSceneOfTest {
+    LightGlows,
+    LightTorches,
+    CompositeFrames,
+    OverlaySprites,
+}
+
+/// Sets the demo of the test up on the GPU, adds the all around light, the torch and their walls
+/// to the game scene, draws a frame and checks that a list of the scene recorded instances.
+fn expect_that_list_of_game_scene_recorded_instances(list: ListOfGameSceneOfTest) {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -205,69 +297,58 @@ fn integration_assert_that_every_list_of_scene_game_records_instances() {
         return;
     };
 
-    const CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT: IVec2 = IVec2::new(meters(6.0), meters(5.4));
-    const CURRENT_CENTER_OF_THE_TORCH: IVec2 = IVec2::new(meters(14.0), meters(5.4));
-    let lights_and_walls = [
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT,
-            velocity: IVec2::new(game_settings.light_speed_slowest_meters_per_second, 0),
-            size_of_the_wall: IVec2::new(game_settings.wall_length, game_settings.wall_thickness),
-        },
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_TORCH,
-            velocity: IVec2::new(0, game_settings.light_speed_slowest_meters_per_second),
-            size_of_the_wall: IVec2::new(game_settings.wall_thickness, game_settings.wall_length),
-        },
-    ];
-    for light_and_wall in lights_and_walls {
-        add_light_to_world(
-            &mut world_state_game_at_the_start.lights,
-            &mut world_state_game_at_the_start.light_count,
-            light_and_wall.center,
-            light_and_wall.velocity,
-            game_settings.light_size,
-        );
-
-        const CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL: i32 = meters(0.64);
-        add_wall_to_world(
-            &mut world_state_game_at_the_start.walls,
-            &mut world_state_game_at_the_start.wall_count,
-            IRect::new(
-                light_and_wall.center.x - light_and_wall.size_of_the_wall.x / 2,
-                light_and_wall.center.y
-                    + game_settings.light_size / 2
-                    + CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL,
-                light_and_wall.size_of_the_wall.x,
-                light_and_wall.size_of_the_wall.y,
-            ),
-        );
-    }
+    add_all_around_light_torch_and_their_walls_to_world(
+        world_state_game_at_the_start,
+        game_settings,
+    );
 
     draw(&mut game, 1.0);
 
-    expect_that_every_list_of_scene_recorded_instances(
-        "GAME",
-        &[
-            InstanceListOfTest {
-                name: "light glows",
-                instances: &game.renderer.light.glows,
-            },
-            InstanceListOfTest {
-                name: "light torches",
-                instances: &game.renderer.light.torches,
-            },
-            InstanceListOfTest {
-                name: "composite frames",
-                instances: &game.renderer.composite.frames,
-            },
-            InstanceListOfTest {
-                name: "overlay sprites",
-                instances: &game.renderer.overlay.sprites,
-            },
-        ],
-    );
+    let instance_list = match list {
+        ListOfGameSceneOfTest::LightGlows => InstanceListOfTest {
+            name: "light glows",
+            instances: &game.renderer.light.glows,
+        },
+        ListOfGameSceneOfTest::LightTorches => InstanceListOfTest {
+            name: "light torches",
+            instances: &game.renderer.light.torches,
+        },
+        ListOfGameSceneOfTest::CompositeFrames => InstanceListOfTest {
+            name: "composite frames",
+            instances: &game.renderer.composite.frames,
+        },
+        ListOfGameSceneOfTest::OverlaySprites => InstanceListOfTest {
+            name: "overlay sprites",
+            instances: &game.renderer.overlay.sprites,
+        },
+    };
+    expect_that_every_list_of_scene_recorded_instances("GAME", &[instance_list]);
 
     stop_logging();
+}
+
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frame_is_drawn_then_light_glows_list_records_instances()
+ {
+    expect_that_list_of_game_scene_recorded_instances(ListOfGameSceneOfTest::LightGlows);
+}
+
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frame_is_drawn_then_light_torches_list_records_instances()
+ {
+    expect_that_list_of_game_scene_recorded_instances(ListOfGameSceneOfTest::LightTorches);
+}
+
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frame_is_drawn_then_composite_frames_list_records_instances()
+ {
+    expect_that_list_of_game_scene_recorded_instances(ListOfGameSceneOfTest::CompositeFrames);
+}
+
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frame_is_drawn_then_overlay_sprites_list_records_instances()
+ {
+    expect_that_list_of_game_scene_recorded_instances(ListOfGameSceneOfTest::OverlaySprites);
 }
 
 #[test]
@@ -275,7 +356,8 @@ fn integration_assert_that_every_list_of_scene_game_records_instances() {
     clippy::too_many_lines,
     reason = "the test checks the wall picture in one place, as the Odin test does"
 )]
-fn integration_assert_that_wall_picture_on_gpu_changes_where_walls_moved() {
+fn render_given_wall_picture_on_gpu_shows_two_walls_when_walls_move_1_meter_down_then_wall_picture_changes_where_first_wall_moved()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -426,7 +508,8 @@ fn integration_assert_that_wall_picture_on_gpu_changes_where_walls_moved() {
 }
 
 #[test]
-fn render_test_assert_that_all_around_light_lights_floor_on_side_without_wall() {
+fn render_given_all_around_light_with_wall_below_it_when_frame_is_drawn_then_floor_on_side_without_wall_is_lit()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -525,8 +608,20 @@ fn render_test_assert_that_all_around_light_lights_floor_on_side_without_wall() 
     stop_logging();
 }
 
-#[test]
-fn render_test_assert_that_every_atlas_sprite_of_scene_game_reaches_screen() {
+/// The frames of the game scene with the all around light, the torch and their walls, read back,
+/// with the colliders of the walls and the lights of the world.
+#[derive(Clone, Debug)]
+struct GameSceneDrawnFrameOfTest {
+    drawn_frame: DrawnFrameOfTest,
+    wall_colliders: Vec<IRect>,
+    light_colliders: Vec<IRect>,
+}
+
+/// Sets the demo of the test up on the GPU, adds the all around light, the torch and their walls
+/// to the game scene and draws frames of it.
+#[must_use]
+fn draw_game_scene_with_all_around_light_torch_and_their_walls_of_test()
+-> Option<GameSceneDrawnFrameOfTest> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -542,90 +637,99 @@ fn render_test_assert_that_every_atlas_sprite_of_scene_game_reaches_screen() {
         world_state_game_at_the_start.is_some(),
         "the world of the test switches to the game scene"
     );
-    let Some(world_state_game_at_the_start) = world_state_game_at_the_start else {
-        return;
-    };
-
-    const CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT: IVec2 = IVec2::new(meters(6.0), meters(5.4));
-    const CURRENT_CENTER_OF_THE_TORCH: IVec2 = IVec2::new(meters(14.0), meters(5.4));
-    let lights_and_walls = [
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT,
-            velocity: IVec2::new(game_settings.light_speed_slowest_meters_per_second, 0),
-            size_of_the_wall: IVec2::new(game_settings.wall_length, game_settings.wall_thickness),
-        },
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_TORCH,
-            velocity: IVec2::new(0, game_settings.light_speed_slowest_meters_per_second),
-            size_of_the_wall: IVec2::new(game_settings.wall_thickness, game_settings.wall_length),
-        },
-    ];
-    for light_and_wall in lights_and_walls {
-        add_light_to_world(
-            &mut world_state_game_at_the_start.lights,
-            &mut world_state_game_at_the_start.light_count,
-            light_and_wall.center,
-            light_and_wall.velocity,
-            game_settings.light_size,
-        );
-
-        const CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL: i32 = meters(0.64);
-        add_wall_to_world(
-            &mut world_state_game_at_the_start.walls,
-            &mut world_state_game_at_the_start.wall_count,
-            IRect::new(
-                light_and_wall.center.x - light_and_wall.size_of_the_wall.x / 2,
-                light_and_wall.center.y
-                    + game_settings.light_size / 2
-                    + CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL,
-                light_and_wall.size_of_the_wall.x,
-                light_and_wall.size_of_the_wall.y,
-            ),
-        );
-    }
-
-    let Some(snapshot) = draw_and_read_window_into_a_snapshot(
-        &mut game,
-        CURRENT_FRAMES_BEFORE_THE_SNAPSHOT,
-        "of the game scene",
-    ) else {
-        return;
-    };
-
-    let camera = game.camera;
-    let instance_lists_of_the_sprites = list_instance_lists_of_overlay(
-        &game.renderer.overlay.sprites,
-        &game.renderer.overlay.glyphs,
+    add_all_around_light_torch_and_their_walls_to_world(
+        world_state_game_at_the_start?,
+        game_settings,
     );
-    if !expect_that_every_sprite_lies_inside_window(
-        game.render_configuration.projection_size,
-        &instance_lists_of_the_sprites,
-        camera,
-        "GAME",
-    ) {
-        return;
-    }
 
-    expect_that_every_atlas_sprite_reached_pixels(
-        game.render_configuration.projection_size,
-        read_layer_size_of_atlases(game.renderer.atlases.as_ref()),
-        &[AtlasSpriteKind::Ball0, AtlasSpriteKind::Paddle0],
-        &[
-            &game.renderer.overlay.sprites,
-            &game.renderer.overlay.glyphs,
-        ],
-        camera,
-        "GAME",
-        &snapshot,
-    );
+    let drawn_frame = draw_and_read_window_into_a_drawn_frame(&mut game, "of the game scene")?;
+
+    let world_state_game = read_world_state_of_game(&mut game.current_scene)?;
+    let wall_colliders: Vec<IRect> = world_state_game
+        .walls
+        .iter()
+        .take(world_state_game.wall_count)
+        .map(|wall| wall.collider)
+        .collect();
+    let light_colliders: Vec<IRect> = world_state_game
+        .lights
+        .iter()
+        .take(world_state_game.light_count)
+        .map(|light| light.collider)
+        .collect();
 
     stop_logging();
+
+    Some(GameSceneDrawnFrameOfTest {
+        drawn_frame,
+        wall_colliders,
+        light_colliders,
+    })
 }
 
 #[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_game_scene_records_every_atlas_sprite()
+ {
+    let Some(game_scene) = draw_game_scene_with_all_around_light_torch_and_their_walls_of_test()
+    else {
+        return;
+    };
+
+    let drawn_frame = &game_scene.drawn_frame;
+    expect_that_every_atlas_sprite_is_recorded(
+        drawn_frame.layer_size,
+        &ATLAS_SPRITE_KINDS,
+        &[&drawn_frame.overlay_sprites, &drawn_frame.overlay_glyphs],
+        "GAME",
+    );
+}
+
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_every_atlas_sprite_reaches_screen()
+ {
+    let Some(game_scene) = draw_game_scene_with_all_around_light_torch_and_their_walls_of_test()
+    else {
+        return;
+    };
+
+    let drawn_frame = &game_scene.drawn_frame;
+    expect_that_every_atlas_sprite_reached_pixels(
+        drawn_frame.projection_size,
+        drawn_frame.layer_size,
+        &ATLAS_SPRITE_KINDS,
+        &[&drawn_frame.overlay_sprites, &drawn_frame.overlay_glyphs],
+        drawn_frame.camera,
+        "GAME",
+        &drawn_frame.snapshot,
+    );
+}
+
+/// The output texture of a test without and with every atlas sprite drawn under a camera zoomed
+/// 2 times, each at a place of its own, and the rect each sprite is expected in.
+#[derive(Clone, Debug)]
+struct AtlasSpritesUnderZoomedCameraOfTest {
+    snapshot_without_the_sprites: Snapshot,
+    snapshot_with_the_sprites: Snapshot,
+    expected_rects: Vec<(AtlasSpriteKind, IRect)>,
+    bytes_of_a_texel: usize,
+}
+
+/// A band just outside the expected rect of an atlas sprite.
+#[derive(Clone, Copy, Debug)]
+enum BandOfTest {
+    Left,
+    Right,
+    Above,
+    Below,
+}
+
+/// Sets the demo of the test up on the GPU under a camera zoomed 2 times, and reads the output
+/// texture back without sprites and with every atlas sprite of `ATLAS_SPRITE_KINDS` drawn in one
+/// frame, each at a place of its own, through the production draw functions.
+#[must_use]
 #[expect(
     clippy::too_many_lines,
-    reason = "the test checks every atlas sprite in one place, as the Odin test does"
+    reason = "the test draws the atlas sprites in one place, as the Odin test does"
 )]
 #[expect(
     clippy::cast_possible_truncation,
@@ -636,7 +740,8 @@ fn render_test_assert_that_every_atlas_sprite_of_scene_game_reaches_screen() {
     clippy::suboptimal_flops,
     reason = "the expected places are computed as the Odin test computes them"
 )]
-fn render_test_assert_that_every_atlas_sprite_reaches_output_texture() {
+fn draw_every_atlas_sprite_under_zoomed_camera_of_test()
+-> Option<AtlasSpritesUnderZoomedCameraOfTest> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -719,9 +824,7 @@ fn render_test_assert_that_every_atlas_sprite_reaches_output_texture() {
         snapshot_without_the_sprites.is_some(),
         "the output texture of the frame without the atlas sprites is read back"
     );
-    let Some(snapshot_without_the_sprites) = snapshot_without_the_sprites else {
-        return;
-    };
+    let snapshot_without_the_sprites = snapshot_without_the_sprites?;
 
     let scale_to_the_output = Vec2::new(
         snapshot_without_the_sprites.size.x as f32
@@ -729,14 +832,15 @@ fn render_test_assert_that_every_atlas_sprite_reaches_output_texture() {
         snapshot_without_the_sprites.size.y as f32
             / game.render_configuration.projection_size.y as f32,
     );
-    let sprites_and_expected_rects_on_the_output = ATLAS_SPRITE_KINDS.map(|atlas_sprite| {
-        let source = frame_of_sprite(atlas_sprite);
 
-        const CURRENT_PLACE_OF_THE_FIRST_SPRITE: IVec2 = IVec2::new(meters(2.5), meters(1.5));
-        const CURRENT_DISTANCE_BETWEEN_THE_SPRITES: i32 = meters(1.5);
+    const CURRENT_PLACE_OF_THE_FIRST_SPRITE: IVec2 = IVec2::new(meters(2.5), meters(1.5));
+    const CURRENT_DISTANCE_BETWEEN_THE_SPRITES: i32 = meters(1.5);
+    let mut expected_rects = Vec::new();
+    for (place_of_the_sprite_among_every_sprite, atlas_sprite) in (0..).zip(ATLAS_SPRITE_KINDS) {
+        let source = frame_of_sprite(atlas_sprite);
         let place_in_the_world = IVec2::new(
             CURRENT_PLACE_OF_THE_FIRST_SPRITE.x
-                + atlas_sprite as i32 * CURRENT_DISTANCE_BETWEEN_THE_SPRITES,
+                + place_of_the_sprite_among_every_sprite * CURRENT_DISTANCE_BETWEEN_THE_SPRITES,
             CURRENT_PLACE_OF_THE_FIRST_SPRITE.y,
         );
         let place_in_pixels = convert_irect_to_frect(
@@ -773,15 +877,14 @@ fn render_test_assert_that_every_atlas_sprite_reaches_output_texture() {
             ((top_on_the_screen + source.h * CURRENT_ZOOM_OF_THE_CAMERA) * scale_to_the_output.y)
                 as i32,
         );
-        let expected_rect_on_the_output = IRect::new(
+        let expected_rect = IRect::new(
             first_on_the_output.x,
             first_on_the_output.y,
             last_on_the_output.x - first_on_the_output.x,
             last_on_the_output.y - first_on_the_output.y,
         );
-
-        (atlas_sprite, expected_rect_on_the_output)
-    });
+        expected_rects.push((atlas_sprite, expected_rect));
+    }
 
     scene_game_render_frame(
         &mut game.renderer,
@@ -817,280 +920,296 @@ fn render_test_assert_that_every_atlas_sprite_reaches_output_texture() {
         snapshot_with_the_sprites.is_some(),
         "the output texture of the frame with the atlas sprites is read back"
     );
-    let Some(snapshot_with_the_sprites) = snapshot_with_the_sprites else {
-        return;
-    };
+    let snapshot_with_the_sprites = snapshot_with_the_sprites?;
 
     let bytes_of_a_texel = FRAME_FORMAT
         .block_copy_size(None)
         .and_then(|texel_size| usize::try_from(texel_size).ok())
         .unwrap_or(0);
-    for (atlas_sprite, expected_rect) in sprites_and_expected_rects_on_the_output {
-        const CURRENT_MARGIN_OUTSIDE_THE_SPRITE: i32 = 2;
-        const CURRENT_THICKNESS_OF_A_BAND: i32 = 2;
-        const CURRENT_REACH_OF_THE_BANDS: i32 =
-            CURRENT_MARGIN_OUTSIDE_THE_SPRITE + CURRENT_THICKNESS_OF_A_BAND;
-        let bands_inside_the_output = expected_rect.x - CURRENT_REACH_OF_THE_BANDS >= 0
-            && expected_rect.y - CURRENT_REACH_OF_THE_BANDS >= 0
-            && expected_rect.x + expected_rect.w + CURRENT_REACH_OF_THE_BANDS
-                <= snapshot_with_the_sprites.size.x
-            && expected_rect.y + expected_rect.h + CURRENT_REACH_OF_THE_BANDS
-                <= snapshot_with_the_sprites.size.y;
 
-        const EXPECTED_BANDS_INSIDE_THE_OUTPUT: bool = true;
-        assert_eq!(
-            bands_inside_the_output, EXPECTED_BANDS_INSIDE_THE_OUTPUT,
-            "that the expected rect {expected_rect:?} of the atlas sprite {atlas_sprite:?} with its bands lies inside the output texture of {} should be {EXPECTED_BANDS_INSIDE_THE_OUTPUT}, it is {bands_inside_the_output}",
-            snapshot_with_the_sprites.size
-        );
+    stop_logging();
 
-        let atlas_sprite_reached_output = is_any_texel_of_rect_changed_between_snapshots(
-            &snapshot_with_the_sprites,
-            &snapshot_without_the_sprites.pixels,
-            expected_rect,
-            bytes_of_a_texel,
-        );
+    Some(AtlasSpritesUnderZoomedCameraOfTest {
+        snapshot_without_the_sprites,
+        snapshot_with_the_sprites,
+        expected_rects,
+        bytes_of_a_texel,
+    })
+}
 
-        const EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT: bool = true;
-        assert_eq!(
-            atlas_sprite_reached_output, EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT,
-            "that the atlas sprite {atlas_sprite:?} changed the pixels of the output texture inside its expected rect {expected_rect:?} should be {EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT}, it is {atlas_sprite_reached_output}"
-        );
+/// Returns the expected rect of the atlas sprite on the output texture, or `None` when the test
+/// did not draw the atlas sprite.
+#[must_use]
+fn read_expected_rect_of_atlas_sprite(
+    atlas_sprites: &AtlasSpritesUnderZoomedCameraOfTest,
+    atlas_sprite: AtlasSpriteKind,
+) -> Option<IRect> {
+    atlas_sprites
+        .expected_rects
+        .iter()
+        .find_map(|&(atlas_sprite_drawn, expected_rect)| {
+            (atlas_sprite_drawn == atlas_sprite).then_some(expected_rect)
+        })
+}
 
-        let bands_outside_the_sprite = [
-            IRect::new(
-                expected_rect.x - CURRENT_REACH_OF_THE_BANDS,
-                expected_rect.y,
-                CURRENT_THICKNESS_OF_A_BAND,
-                expected_rect.h,
-            ),
-            IRect::new(
-                expected_rect.x + expected_rect.w + CURRENT_MARGIN_OUTSIDE_THE_SPRITE,
-                expected_rect.y,
-                CURRENT_THICKNESS_OF_A_BAND,
-                expected_rect.h,
-            ),
-            IRect::new(
-                expected_rect.x,
-                expected_rect.y - CURRENT_REACH_OF_THE_BANDS,
-                expected_rect.w,
-                CURRENT_THICKNESS_OF_A_BAND,
-            ),
-            IRect::new(
-                expected_rect.x,
-                expected_rect.y + expected_rect.h + CURRENT_MARGIN_OUTSIDE_THE_SPRITE,
-                expected_rect.w,
-                CURRENT_THICKNESS_OF_A_BAND,
-            ),
-        ];
-        for band in bands_outside_the_sprite {
-            let band_changed = is_any_texel_of_rect_changed_between_snapshots(
-                &snapshot_with_the_sprites,
-                &snapshot_without_the_sprites.pixels,
-                band,
-                bytes_of_a_texel,
+/// Returns the `band` just outside the expected rect of an atlas sprite, or `None` when the bands
+/// around that rect do not lie inside the output texture.
+#[must_use]
+fn calculate_band_outside_expected_rect(
+    expected_rect: IRect,
+    band: BandOfTest,
+    size_of_the_output: IVec2,
+) -> Option<IRect> {
+    const CURRENT_MARGIN_OUTSIDE_THE_SPRITE: i32 = 2;
+    const CURRENT_THICKNESS_OF_A_BAND: i32 = 2;
+    const CURRENT_REACH_OF_THE_BANDS: i32 =
+        CURRENT_MARGIN_OUTSIDE_THE_SPRITE + CURRENT_THICKNESS_OF_A_BAND;
+    let bands_inside_the_output = expected_rect.x - CURRENT_REACH_OF_THE_BANDS >= 0
+        && expected_rect.y - CURRENT_REACH_OF_THE_BANDS >= 0
+        && expected_rect.x + expected_rect.w + CURRENT_REACH_OF_THE_BANDS <= size_of_the_output.x
+        && expected_rect.y + expected_rect.h + CURRENT_REACH_OF_THE_BANDS <= size_of_the_output.y;
+    if !bands_inside_the_output {
+        return None;
+    }
+
+    let band_outside_the_rect = match band {
+        BandOfTest::Left => IRect::new(
+            expected_rect.x - CURRENT_REACH_OF_THE_BANDS,
+            expected_rect.y,
+            CURRENT_THICKNESS_OF_A_BAND,
+            expected_rect.h,
+        ),
+        BandOfTest::Right => IRect::new(
+            expected_rect.x + expected_rect.w + CURRENT_MARGIN_OUTSIDE_THE_SPRITE,
+            expected_rect.y,
+            CURRENT_THICKNESS_OF_A_BAND,
+            expected_rect.h,
+        ),
+        BandOfTest::Above => IRect::new(
+            expected_rect.x,
+            expected_rect.y - CURRENT_REACH_OF_THE_BANDS,
+            expected_rect.w,
+            CURRENT_THICKNESS_OF_A_BAND,
+        ),
+        BandOfTest::Below => IRect::new(
+            expected_rect.x,
+            expected_rect.y + expected_rect.h + CURRENT_MARGIN_OUTSIDE_THE_SPRITE,
+            expected_rect.w,
+            CURRENT_THICKNESS_OF_A_BAND,
+        ),
+    };
+
+    Some(band_outside_the_rect)
+}
+
+/// Draws every atlas sprite of `ATLAS_SPRITE_KINDS` under a camera zoomed 2 times, and checks
+/// that no atlas sprite changed the pixels of the output texture in the `band` just outside its
+/// expected rect. An atlas sprite the test did not draw, or whose bands do not lie inside the
+/// output texture, counts as one that reached the band.
+fn expect_that_no_atlas_sprite_reaches_band_outside_its_expected_rect(band: BandOfTest) {
+    let Some(atlas_sprites) = draw_every_atlas_sprite_under_zoomed_camera_of_test() else {
+        return;
+    };
+
+    let size_of_the_output = atlas_sprites.snapshot_with_the_sprites.size;
+    let mut sprites_that_reach_the_band = Vec::new();
+    for atlas_sprite in ATLAS_SPRITE_KINDS {
+        let band_outside_the_rect =
+            read_expected_rect_of_atlas_sprite(&atlas_sprites, atlas_sprite).and_then(
+                |expected_rect| {
+                    calculate_band_outside_expected_rect(expected_rect, band, size_of_the_output)
+                },
             );
-
-            const EXPECTED_BAND_CHANGED: bool = false;
-            assert_eq!(
-                band_changed, EXPECTED_BAND_CHANGED,
-                "that the atlas sprite {atlas_sprite:?} changed the pixels of the output texture in the band {band:?} just outside its expected rect {expected_rect:?} should be {EXPECTED_BAND_CHANGED}, it is {band_changed}"
-            );
+        let atlas_sprite_reached_band = band_outside_the_rect.is_none_or(|band_outside_the_rect| {
+            is_any_texel_of_rect_changed_between_snapshots(
+                &atlas_sprites.snapshot_with_the_sprites,
+                &atlas_sprites.snapshot_without_the_sprites.pixels,
+                band_outside_the_rect,
+                atlas_sprites.bytes_of_a_texel,
+            )
+        });
+        if atlas_sprite_reached_band {
+            sprites_that_reach_the_band.push(atlas_sprite);
         }
     }
 
-    stop_logging();
+    const EXPECTED_SPRITES_THAT_REACH_THE_BAND: [AtlasSpriteKind; 0] = [];
+    assert_eq!(
+        sprites_that_reach_the_band, EXPECTED_SPRITES_THAT_REACH_THE_BAND,
+        "the sprites that changed the pixels of the output texture in the {band:?} band just outside their expected rect (or were not drawn, or whose bands lie outside the output texture) should be {EXPECTED_SPRITES_THAT_REACH_THE_BAND:?}, they are {sprites_that_reach_the_band:?}"
+    );
 }
 
 #[test]
-fn render_test_assert_that_every_entity_of_scene_game_reaches_screen() {
-    let gpu_of_the_test = create_gpu_of_the_test();
-    let mut game = GameInfo::new(describe_render_configuration());
-    start_logging_of_test();
-
-    let demo_set_up = gpu_of_the_test
-        .as_ref()
-        .is_some_and(|gpu| try_set_up_demo(&mut game, GraphicsKind::Headless(gpu)));
-    assert!(demo_set_up, "the demo is set up");
-
-    let game_settings = game.settings;
-    let world_state_game_at_the_start = switch_world_to_scene_of_game(&mut game.current_scene);
-    assert!(
-        world_state_game_at_the_start.is_some(),
-        "the world of the test switches to the game scene"
-    );
-    let Some(world_state_game_at_the_start) = world_state_game_at_the_start else {
+fn render_given_there_is_an_atlas_with_sprites_under_camera_zoomed_2_times_when_every_sprite_is_drawn_at_its_own_place_then_every_sprite_reaches_its_place()
+ {
+    let Some(atlas_sprites) = draw_every_atlas_sprite_under_zoomed_camera_of_test() else {
         return;
     };
 
-    const CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT: IVec2 = IVec2::new(meters(6.0), meters(5.4));
-    const CURRENT_CENTER_OF_THE_TORCH: IVec2 = IVec2::new(meters(14.0), meters(5.4));
-    let lights_and_walls = [
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT,
-            velocity: IVec2::new(game_settings.light_speed_slowest_meters_per_second, 0),
-            size_of_the_wall: IVec2::new(game_settings.wall_length, game_settings.wall_thickness),
-        },
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_TORCH,
-            velocity: IVec2::new(0, game_settings.light_speed_slowest_meters_per_second),
-            size_of_the_wall: IVec2::new(game_settings.wall_thickness, game_settings.wall_length),
-        },
-    ];
-    for light_and_wall in lights_and_walls {
-        add_light_to_world(
-            &mut world_state_game_at_the_start.lights,
-            &mut world_state_game_at_the_start.light_count,
-            light_and_wall.center,
-            light_and_wall.velocity,
-            game_settings.light_size,
-        );
-
-        const CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL: i32 = meters(0.64);
-        add_wall_to_world(
-            &mut world_state_game_at_the_start.walls,
-            &mut world_state_game_at_the_start.wall_count,
-            IRect::new(
-                light_and_wall.center.x - light_and_wall.size_of_the_wall.x / 2,
-                light_and_wall.center.y
-                    + game_settings.light_size / 2
-                    + CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL,
-                light_and_wall.size_of_the_wall.x,
-                light_and_wall.size_of_the_wall.y,
-            ),
-        );
+    let mut sprites_that_miss_their_place = Vec::new();
+    for atlas_sprite in ATLAS_SPRITE_KINDS {
+        let atlas_sprite_reached_its_place =
+            read_expected_rect_of_atlas_sprite(&atlas_sprites, atlas_sprite).is_some_and(
+                |expected_rect| {
+                    is_any_texel_of_rect_changed_between_snapshots(
+                        &atlas_sprites.snapshot_with_the_sprites,
+                        &atlas_sprites.snapshot_without_the_sprites.pixels,
+                        expected_rect,
+                        atlas_sprites.bytes_of_a_texel,
+                    )
+                },
+            );
+        if !atlas_sprite_reached_its_place {
+            sprites_that_miss_their_place.push(atlas_sprite);
+        }
     }
 
-    let Some(snapshot) = draw_and_read_window_into_a_snapshot(
-        &mut game,
-        CURRENT_FRAMES_BEFORE_THE_SNAPSHOT,
-        "of the game scene",
-    ) else {
-        return;
-    };
+    const EXPECTED_SPRITES_THAT_MISS_THEIR_PLACE: [AtlasSpriteKind; 0] = [];
+    assert_eq!(
+        sprites_that_miss_their_place, EXPECTED_SPRITES_THAT_MISS_THEIR_PLACE,
+        "the sprites that changed no pixels of the output texture inside their expected rect (or were not drawn) should be {EXPECTED_SPRITES_THAT_MISS_THEIR_PLACE:?}, they are {sprites_that_miss_their_place:?}"
+    );
+}
 
-    let Some(world_state_game_at_the_start) = read_world_state_of_game(&mut game.current_scene)
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_under_camera_zoomed_2_times_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_left_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_expected_rect(BandOfTest::Left);
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_under_camera_zoomed_2_times_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_top_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_expected_rect(BandOfTest::Above);
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_under_camera_zoomed_2_times_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_right_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_expected_rect(BandOfTest::Right);
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_under_camera_zoomed_2_times_when_every_sprite_is_drawn_at_its_own_place_then_no_sprite_reaches_band_outside_its_bottom_edge()
+ {
+    expect_that_no_atlas_sprite_reaches_band_outside_its_expected_rect(BandOfTest::Below);
+}
+
+/// An entity the test adds to the game scene.
+#[derive(Clone, Copy, Debug)]
+enum EntityOfGameSceneOfTest {
+    WallOfAllAroundLight,
+    WallOfTorch,
+    AllAroundLight,
+    Torch,
+}
+
+/// Draws the game scene with the all around light, the torch and their walls, and checks that an
+/// entity of the world reached the pixels.
+fn expect_that_entity_of_game_scene_reaches_screen(entity: EntityOfGameSceneOfTest) {
+    let Some(game_scene) = draw_game_scene_with_all_around_light_torch_and_their_walls_of_test()
     else {
         return;
     };
-    let wall_colliders: Vec<IRect> = world_state_game_at_the_start
-        .walls
-        .iter()
-        .take(world_state_game_at_the_start.wall_count)
-        .map(|wall| wall.collider)
-        .collect();
-    let light_colliders: Vec<IRect> = world_state_game_at_the_start
-        .lights
-        .iter()
-        .take(world_state_game_at_the_start.light_count)
-        .map(|light| light.collider)
-        .collect();
+
+    let wall_collider = |wall_id: usize| {
+        game_scene
+            .wall_colliders
+            .get(wall_id)
+            .copied()
+            .unwrap_or_default()
+    };
+    let light_collider = |light_id: usize| {
+        game_scene
+            .light_colliders
+            .get(light_id)
+            .copied()
+            .unwrap_or_default()
+    };
+    let (wall_colliders, light_colliders) = match entity {
+        EntityOfGameSceneOfTest::WallOfAllAroundLight => (vec![wall_collider(0)], Vec::new()),
+        EntityOfGameSceneOfTest::WallOfTorch => (vec![wall_collider(1)], Vec::new()),
+        EntityOfGameSceneOfTest::AllAroundLight => (
+            Vec::new(),
+            vec![light_collider(CURRENT_ID_OF_THE_ALL_AROUND_LIGHT)],
+        ),
+        EntityOfGameSceneOfTest::Torch => {
+            (Vec::new(), vec![light_collider(CURRENT_ID_OF_THE_TORCH)])
+        }
+    };
+    let drawn_frame = &game_scene.drawn_frame;
     expect_that_every_entity_of_world_reached_pixels(
-        game.camera,
+        drawn_frame.camera,
         &wall_colliders,
         &light_colliders,
-        &snapshot,
-        game.render_configuration.projection_size,
+        &drawn_frame.snapshot,
+        drawn_frame.projection_size,
     );
-
-    stop_logging();
 }
 
 #[test]
-fn render_test_assert_that_every_sprite_of_scene_game_reaches_screen() {
-    let gpu_of_the_test = create_gpu_of_the_test();
-    let mut game = GameInfo::new(describe_render_configuration());
-    start_logging_of_test();
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_wall_of_all_around_light_reaches_screen()
+ {
+    expect_that_entity_of_game_scene_reaches_screen(EntityOfGameSceneOfTest::WallOfAllAroundLight);
+}
 
-    let demo_set_up = gpu_of_the_test
-        .as_ref()
-        .is_some_and(|gpu| try_set_up_demo(&mut game, GraphicsKind::Headless(gpu)));
-    assert!(demo_set_up, "the demo is set up");
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_wall_of_torch_reaches_screen()
+ {
+    expect_that_entity_of_game_scene_reaches_screen(EntityOfGameSceneOfTest::WallOfTorch);
+}
 
-    let game_settings = game.settings;
-    let world_state_game_at_the_start = switch_world_to_scene_of_game(&mut game.current_scene);
-    assert!(
-        world_state_game_at_the_start.is_some(),
-        "the world of the test switches to the game scene"
-    );
-    let Some(world_state_game_at_the_start) = world_state_game_at_the_start else {
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_all_around_light_reaches_screen()
+ {
+    expect_that_entity_of_game_scene_reaches_screen(EntityOfGameSceneOfTest::AllAroundLight);
+}
+
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_torch_reaches_screen()
+ {
+    expect_that_entity_of_game_scene_reaches_screen(EntityOfGameSceneOfTest::Torch);
+}
+
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_every_overlay_sprite_lies_inside_window()
+ {
+    let Some(game_scene) = draw_game_scene_with_all_around_light_torch_and_their_walls_of_test()
+    else {
         return;
     };
 
-    const CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT: IVec2 = IVec2::new(meters(6.0), meters(5.4));
-    const CURRENT_CENTER_OF_THE_TORCH: IVec2 = IVec2::new(meters(14.0), meters(5.4));
-    let lights_and_walls = [
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_ALL_AROUND_LIGHT,
-            velocity: IVec2::new(game_settings.light_speed_slowest_meters_per_second, 0),
-            size_of_the_wall: IVec2::new(game_settings.wall_length, game_settings.wall_thickness),
-        },
-        LightAndWallOfTest {
-            center: CURRENT_CENTER_OF_THE_TORCH,
-            velocity: IVec2::new(0, game_settings.light_speed_slowest_meters_per_second),
-            size_of_the_wall: IVec2::new(game_settings.wall_thickness, game_settings.wall_length),
-        },
-    ];
-    for light_and_wall in lights_and_walls {
-        add_light_to_world(
-            &mut world_state_game_at_the_start.lights,
-            &mut world_state_game_at_the_start.light_count,
-            light_and_wall.center,
-            light_and_wall.velocity,
-            game_settings.light_size,
-        );
-
-        const CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL: i32 = meters(0.64);
-        add_wall_to_world(
-            &mut world_state_game_at_the_start.walls,
-            &mut world_state_game_at_the_start.wall_count,
-            IRect::new(
-                light_and_wall.center.x - light_and_wall.size_of_the_wall.x / 2,
-                light_and_wall.center.y
-                    + game_settings.light_size / 2
-                    + CURRENT_GAP_BETWEEN_THE_LIGHT_AND_ITS_WALL,
-                light_and_wall.size_of_the_wall.x,
-                light_and_wall.size_of_the_wall.y,
-            ),
-        );
-    }
-
-    let Some(snapshot) = draw_and_read_window_into_a_snapshot(
-        &mut game,
-        CURRENT_FRAMES_BEFORE_THE_SNAPSHOT,
-        "of the game scene",
-    ) else {
-        return;
-    };
-
-    let camera = game.camera;
-    let instance_lists_of_the_overlay = list_instance_lists_of_overlay(
-        &game.renderer.overlay.sprites,
-        &game.renderer.overlay.glyphs,
-    );
-    if !expect_that_every_sprite_lies_inside_window(
-        game.render_configuration.projection_size,
-        &instance_lists_of_the_overlay,
-        camera,
+    let drawn_frame = &game_scene.drawn_frame;
+    let _every_sprite_inside = expect_that_every_sprite_lies_inside_window(
+        drawn_frame.projection_size,
+        &list_instance_lists_of_overlay(&drawn_frame.overlay_sprites, &drawn_frame.overlay_glyphs),
+        drawn_frame.camera,
         "GAME",
-    ) {
-        return;
-    }
+    );
+}
 
+#[test]
+fn render_given_game_scene_with_all_around_light_torch_and_their_walls_when_frames_are_drawn_then_every_recorded_sprite_reaches_screen()
+ {
+    let Some(game_scene) = draw_game_scene_with_all_around_light_torch_and_their_walls_of_test()
+    else {
+        return;
+    };
+
+    let drawn_frame = &game_scene.drawn_frame;
     expect_that_every_sprite_of_scene_reached_pixels(
-        game.render_configuration.projection_size,
+        drawn_frame.projection_size,
         &[
-            &game.renderer.light.glows,
-            &game.renderer.light.torches,
-            &game.renderer.overlay.sprites,
-            &game.renderer.overlay.glyphs,
+            &drawn_frame.light_glows,
+            &drawn_frame.light_torches,
+            &drawn_frame.overlay_sprites,
+            &drawn_frame.overlay_glyphs,
         ],
-        camera,
+        drawn_frame.camera,
         "GAME",
-        &snapshot,
+        &drawn_frame.snapshot,
     );
-
-    stop_logging();
 }
 
 #[test]
@@ -1098,7 +1217,8 @@ fn render_test_assert_that_every_sprite_of_scene_game_reaches_screen() {
     clippy::suboptimal_flops,
     reason = "the place of the far end is computed as the Odin test computes it"
 )]
-fn render_test_assert_that_far_end_of_tall_edge_wall_reaches_screen() {
+fn render_given_whole_cave_in_view_with_one_light_when_tall_right_edge_wall_is_added_then_far_end_of_wall_changes_frame()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -1191,7 +1311,8 @@ fn render_test_assert_that_far_end_of_tall_edge_wall_reaches_screen() {
 }
 
 #[test]
-fn render_test_assert_that_near_end_of_tall_edge_wall_reaches_screen() {
+fn render_given_whole_cave_in_view_with_one_light_when_tall_right_edge_wall_is_added_then_near_end_of_wall_changes_frame()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -1284,7 +1405,8 @@ fn render_test_assert_that_near_end_of_tall_edge_wall_reaches_screen() {
 }
 
 #[test]
-fn render_test_assert_that_torch_leaves_floor_behind_it_unlit() {
+fn render_given_torch_beams_away_from_floor_behind_it_when_torch_is_turned_around_then_floor_behind_torch_changes()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -1392,7 +1514,8 @@ fn render_test_assert_that_torch_leaves_floor_behind_it_unlit() {
 }
 
 #[test]
-fn render_test_assert_that_torch_leaves_floor_beside_its_cone_unlit() {
+fn render_given_torch_beams_down_when_torch_is_turned_to_its_side_then_floor_beside_its_cone_changes()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -1501,7 +1624,8 @@ fn render_test_assert_that_torch_leaves_floor_beside_its_cone_unlit() {
 }
 
 #[test]
-fn render_test_assert_that_torch_lights_floor_in_its_beam() {
+fn render_given_torch_beams_down_when_frame_is_drawn_then_floor_in_its_beam_differs_from_ambient_floor()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();
@@ -1596,7 +1720,7 @@ fn render_test_assert_that_torch_lights_floor_in_its_beam() {
 }
 
 #[test]
-fn render_test_assert_that_wall_shadows_floor_from_all_around_light() {
+fn render_given_wall_below_all_around_light_when_wall_is_removed_then_floor_behind_wall_changes() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();

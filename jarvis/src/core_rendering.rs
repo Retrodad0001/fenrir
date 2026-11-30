@@ -11,10 +11,10 @@ use fenrir_utils::types::{FColor, FRect};
 use glam::{IVec2, Mat4, Vec2};
 use image::ImageEncoder;
 
-use crate::Interface;
 use crate::core_graphics::{Renderer, WavePipeline};
 use crate::file_handling::load_bytes_of_file;
 use crate::shaders::ShaderWaveVertex;
+use crate::{Interface, InterfaceDrawData};
 
 /// How much larger the picture of jarvis is drawn than its pixels.
 pub(crate) const PICTURE_SCALE: f32 = 1.56;
@@ -239,40 +239,20 @@ pub(crate) fn render_frame(
             seconds,
         );
 
-        let mut command_buffers = Vec::new();
-        if let Some((interface, draw_data)) = &mut interface_and_draw_data {
-            command_buffers = interface.renderer.update_buffers(
-                &gpu_device.device,
-                &gpu_device.queue,
+        let mut command_buffers = match &mut interface_and_draw_data {
+            Some((interface, draw_data)) => render_interface_pass(
+                interface,
+                draw_data,
+                gpu_device,
                 &mut command_buffer,
-                &draw_data.primitives,
-                &draw_data.screen_descriptor,
-            );
-
-            let mut interface_pass = command_buffer
-                .begin_render_pass(&wgpu::RenderPassDescriptor {
-                    label: Some("jarvis interface"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                        view: &view,
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Load,
-                            store: wgpu::StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                    multiview_mask: None,
-                })
-                .forget_lifetime();
-            interface.renderer.render(
-                &mut interface_pass,
-                &draw_data.primitives,
-                &draw_data.screen_descriptor,
-            );
-        }
+                &view,
+                [
+                    swapchain_texture.texture.width(),
+                    swapchain_texture.texture.height(),
+                ],
+            ),
+            None => Vec::new(),
+        };
 
         command_buffers.push(command_buffer.finish());
         let _submission = gpu_device.queue.submit(command_buffers);
@@ -284,6 +264,55 @@ pub(crate) fn render_frame(
             interface.renderer.free_texture(id);
         }
     }
+}
+
+/// Draws the interface over the picture in a render pass of its own, at the size of the texture
+/// it draws into, and returns the command buffers the interface made to upload its buffers.
+#[must_use]
+fn render_interface_pass(
+    interface: &mut Interface,
+    draw_data: &InterfaceDrawData,
+    gpu_device: &Gpu,
+    command_buffer: &mut wgpu::CommandEncoder,
+    view: &wgpu::TextureView,
+    size_in_pixels: [u32; 2],
+) -> Vec<wgpu::CommandBuffer> {
+    let screen_descriptor = egui_wgpu::ScreenDescriptor {
+        size_in_pixels,
+        pixels_per_point: draw_data.pixels_per_point,
+    };
+    let command_buffers = interface.renderer.update_buffers(
+        &gpu_device.device,
+        &gpu_device.queue,
+        command_buffer,
+        &draw_data.primitives,
+        &screen_descriptor,
+    );
+
+    let mut interface_pass = command_buffer
+        .begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("jarvis interface"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
+        .forget_lifetime();
+    interface.renderer.render(
+        &mut interface_pass,
+        &draw_data.primitives,
+        &screen_descriptor,
+    );
+    command_buffers
 }
 
 /// Draws the picture of jarvis in a render pass of its own, which ends when this returns, before

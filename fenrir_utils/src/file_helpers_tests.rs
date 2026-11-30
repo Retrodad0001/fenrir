@@ -99,7 +99,7 @@ fn write_log_files_and_remove_old_ones(
 }
 
 #[test]
-fn assert_that_copied_file_holds_bytes_of_source() {
+fn given_source_file_when_it_is_copied_then_copy_holds_bytes_of_source() {
     let directory = make_test_directory("test_copy_file");
     let source = format!("{directory}/source.bin");
 
@@ -134,7 +134,7 @@ fn assert_that_copied_file_holds_bytes_of_source() {
 }
 
 #[test]
-fn assert_that_copy_into_missing_directory_makes_it() {
+fn given_missing_directory_when_file_is_copied_into_it_then_copy_is_on_disk() {
     let directory = make_test_directory("test_copy_file_missing_directory");
     let source = format!("{directory}/source.bin");
     let write_result = fs::write(&source, [1_u8]);
@@ -159,7 +159,8 @@ fn assert_that_copy_into_missing_directory_makes_it() {
 }
 
 #[test]
-fn assert_that_current_log_file_is_kept_beside_two_old_ones() {
+fn given_current_and_two_old_log_files_when_old_log_files_are_removed_then_current_log_file_is_kept()
+ {
     let directory = make_test_directory("test_keep_current_log_file");
     let current_file = format!("pong_20261015_090530{LOG_FILE_EXTENSION}");
     let current_newest_old_file = format!("pong_20261014_090530{LOG_FILE_EXTENSION}");
@@ -193,7 +194,7 @@ fn assert_that_current_log_file_is_kept_beside_two_old_ones() {
 }
 
 #[test]
-fn assert_that_current_log_file_is_not_an_old_log_file() {
+fn given_current_log_file_when_it_is_checked_for_old_log_file_then_it_is_not_old() {
     let current_file = format!("pong_20261015_090530{LOG_FILE_EXTENSION}");
 
     const CURRENT_PREFIX: &str = "pong";
@@ -212,7 +213,7 @@ fn assert_that_current_log_file_is_not_an_old_log_file() {
 }
 
 #[test]
-fn assert_that_deleted_directory_tree_is_gone() {
+fn given_directory_tree_with_file_when_it_is_deleted_then_it_is_not_on_disk() {
     let directory = make_test_directory("test_delete_tree_directory");
     let path = format!("{directory}/tree/branch");
     let make_result = fs::create_dir_all(&path);
@@ -239,7 +240,7 @@ fn assert_that_deleted_directory_tree_is_gone() {
 }
 
 #[test]
-fn assert_that_deleting_missing_directory_succeeds() {
+fn given_missing_directory_when_it_is_deleted_then_deleting_succeeds() {
     let directory = make_test_directory("test_delete_missing_directory");
     let path = format!("{directory}/missing");
     let deleted = delete_tree_directory(&path);
@@ -253,7 +254,7 @@ fn assert_that_deleting_missing_directory_succeeds() {
 }
 
 #[test]
-fn assert_that_directory_of_program_is_present_on_disk() {
+fn given_running_program_when_its_directory_is_read_then_directory_is_on_disk() {
     let directory_program = read_directory_program();
     assert!(
         directory_program.is_some(),
@@ -275,7 +276,7 @@ fn assert_that_directory_of_program_is_present_on_disk() {
 }
 
 #[test]
-fn assert_that_directory_program_is_found_without_a_trailing_separator() {
+fn given_running_program_when_its_directory_is_read_then_directory_has_no_trailing_separator() {
     let directory_program = read_directory_program();
     assert!(
         directory_program
@@ -296,7 +297,7 @@ fn assert_that_directory_program_is_found_without_a_trailing_separator() {
 }
 
 #[test]
-fn assert_that_log_file_of_an_earlier_run_is_an_old_log_file() {
+fn given_log_file_of_earlier_run_when_it_is_checked_for_old_log_file_then_it_is_old() {
     let current_file = format!("pong_20261015_090530{LOG_FILE_EXTENSION}");
     let current_name_earlier_run = format!("pong_20261014_120000{LOG_FILE_EXTENSION}");
 
@@ -316,7 +317,7 @@ fn assert_that_log_file_of_an_earlier_run_is_an_old_log_file() {
 }
 
 #[test]
-fn assert_that_making_existing_directory_succeeds() {
+fn given_existing_directory_when_it_is_made_then_making_succeeds() {
     let directory = make_test_directory("test_make_existing_directory");
     let made = make_directory(&directory);
 
@@ -329,7 +330,7 @@ fn assert_that_making_existing_directory_succeeds() {
 }
 
 #[test]
-fn assert_that_missing_path_is_inspected() {
+fn given_missing_path_when_it_is_inspected_then_inspection_succeeds() {
     let directory = make_test_directory("test_is_path_inspected");
     let path = format!("{directory}/missing.txt");
     let inspected = is_path_present(&path).is_some();
@@ -343,7 +344,7 @@ fn assert_that_missing_path_is_inspected() {
 }
 
 #[test]
-fn assert_that_missing_path_is_not_present() {
+fn given_missing_path_when_it_is_inspected_then_path_is_not_present() {
     let directory = make_test_directory("test_is_path_not_present");
     let path = format!("{directory}/missing.txt");
     let present = is_path_present(&path);
@@ -359,7 +360,8 @@ fn assert_that_missing_path_is_not_present() {
 }
 
 #[test]
-fn assert_that_name_of_a_log_file_joins_directory_title_and_stamp() {
+fn given_directory_title_and_time_when_log_file_name_is_made_then_it_joins_directory_title_and_stamp()
+ {
     const CURRENT_DAY: i64 = 15;
     const CURRENT_HOUR: i64 = 9;
     const CURRENT_MINUTE: i64 = 5;
@@ -397,7 +399,7 @@ fn assert_that_name_of_a_log_file_joins_directory_title_and_stamp() {
 }
 
 #[test]
-fn assert_that_name_of_log_file_without_directory_starts_with_title() {
+fn given_title_and_time_without_directory_when_log_file_name_is_made_then_it_starts_with_title() {
     let created = components_to_time(2026, 10, 15, 9, 5, 30);
     assert!(
         created.is_some(),
@@ -422,7 +424,7 @@ fn assert_that_name_of_log_file_without_directory_starts_with_title() {
 }
 
 #[test]
-fn assert_that_nested_directory_is_made() {
+fn given_missing_nested_directory_when_it_is_made_then_it_is_on_disk() {
     let directory = make_test_directory("test_make_directory");
     let path = format!("{directory}/outer/inner");
     let made = make_directory(&path);
@@ -444,7 +446,8 @@ fn assert_that_nested_directory_is_made() {
 }
 
 #[test]
-fn assert_that_newest_of_two_old_log_files_is_kept() {
+fn given_current_and_two_old_log_files_when_old_log_files_are_removed_then_newest_old_log_file_is_kept()
+ {
     let directory = make_test_directory("test_keep_newest_old_log_file");
     let current_file = format!("pong_20261015_090530{LOG_FILE_EXTENSION}");
     let current_newest_old_file = format!("pong_20261014_090530{LOG_FILE_EXTENSION}");
@@ -478,7 +481,8 @@ fn assert_that_newest_of_two_old_log_files_is_kept() {
 }
 
 #[test]
-fn assert_that_oldest_of_two_old_log_files_is_removed() {
+fn given_current_and_two_old_log_files_when_old_log_files_are_removed_then_oldest_old_log_file_is_removed()
+ {
     let directory = make_test_directory("test_remove_oldest_log_file");
     let current_file = format!("pong_20261015_090530{LOG_FILE_EXTENSION}");
     let current_newest_old_file = format!("pong_20261014_090530{LOG_FILE_EXTENSION}");
@@ -512,7 +516,7 @@ fn assert_that_oldest_of_two_old_log_files_is_removed() {
 }
 
 #[test]
-fn assert_that_path_of_an_asset_joins_directory_and_file() {
+fn given_directory_and_file_name_when_asset_path_is_made_then_it_joins_directory_and_file() {
     let current_file = format!("sprite_vertex{SHADER_BINARY_EXTENSION}");
 
     const CURRENT_DIRECTORY: &str = "shaders";
@@ -526,7 +530,7 @@ fn assert_that_path_of_an_asset_joins_directory_and_file() {
 }
 
 #[test]
-fn assert_that_path_of_asset_without_directory_starts_with_separator() {
+fn given_file_name_without_directory_when_asset_path_is_made_then_it_starts_with_separator() {
     let current_file = format!("sprite_vertex{SHADER_BINARY_EXTENSION}");
 
     const CURRENT_DIRECTORY: &str = "";
@@ -540,7 +544,7 @@ fn assert_that_path_of_asset_without_directory_starts_with_separator() {
 }
 
 #[test]
-fn assert_that_saved_bytes_are_read_back_from_file() {
+fn given_path_without_file_when_bytes_are_saved_to_it_then_file_holds_those_bytes() {
     let directory_program = read_directory_program();
     assert!(
         directory_program.is_some(),
@@ -575,7 +579,7 @@ fn assert_that_saved_bytes_are_read_back_from_file() {
 }
 
 #[test]
-fn assert_that_saved_bytes_replace_bytes_of_existing_file() {
+fn given_existing_file_when_bytes_are_saved_over_it_then_file_holds_new_bytes() {
     let directory = make_test_directory("test_save_bytes_over_file");
     let path = format!("{directory}/saved.bin");
     let write_result = fs::write(&path, [9_u8, 9, 9, 9, 9, 9]);
@@ -604,7 +608,7 @@ fn assert_that_saved_bytes_replace_bytes_of_existing_file() {
 }
 
 #[test]
-fn assert_that_single_old_log_file_is_kept_beside_current_one() {
+fn given_current_and_one_old_log_file_when_old_log_files_are_removed_then_old_log_file_is_kept() {
     let directory = make_test_directory("test_keep_single_old_log_file");
     let current_file = format!("pong_20261015_090530{LOG_FILE_EXTENSION}");
     let current_old_file = format!("pong_20261014_090530{LOG_FILE_EXTENSION}");
@@ -633,7 +637,7 @@ fn assert_that_single_old_log_file_is_kept_beside_current_one() {
 }
 
 #[test]
-fn assert_that_stamp_of_a_time_holds_its_date_and_its_clock() {
+fn given_time_when_stamp_is_made_then_it_holds_date_and_clock() {
     const CURRENT_DAY: i64 = 15;
     const CURRENT_HOUR: i64 = 9;
     const CURRENT_MINUTE: i64 = 5;
@@ -663,7 +667,7 @@ fn assert_that_stamp_of_a_time_holds_its_date_and_its_clock() {
 }
 
 #[test]
-fn assert_that_stamp_of_first_second_of_year_is_padded_with_zeros() {
+fn given_first_second_of_year_when_stamp_is_made_then_it_is_padded_with_zeros() {
     let created = components_to_time(2026, 1, 1, 0, 0, 0);
     assert!(
         created.is_some(),
@@ -680,20 +684,20 @@ fn assert_that_stamp_of_first_second_of_year_is_padded_with_zeros() {
 }
 
 #[test]
-fn assert_that_time_from_sdl_lies_after_year_2000() {
-    let time_from_sdl = SystemTime::now();
+fn given_time_of_system_clock_when_civil_time_is_determined_then_year_is_at_least_2000() {
+    let time_of_system_clock = SystemTime::now();
 
-    let year = determine_civil_time(time_from_sdl).year;
+    let year = determine_civil_time(time_of_system_clock).year;
 
     const EXPECTED_YEAR_AT_LEAST: i64 = 2000;
     assert!(
         year >= EXPECTED_YEAR_AT_LEAST,
-        "the year of the time from sdl should be at least {EXPECTED_YEAR_AT_LEAST}, it is {year}"
+        "the year of the time of the system clock should be at least {EXPECTED_YEAR_AT_LEAST}, it is {year}"
     );
 }
 
 #[test]
-fn assert_that_written_file_is_present() {
+fn given_file_when_it_is_written_then_it_is_present() {
     let directory = make_test_directory("test_is_path_present");
     let path = format!("{directory}/present.txt");
     let write_result = fs::write(&path, "present");

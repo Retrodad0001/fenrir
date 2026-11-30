@@ -457,8 +457,8 @@ pub(crate) struct InterfaceDrawData {
     pub(crate) textures_set: Vec<(egui::TextureId, egui::epaint::ImageDelta)>,
     /// The textures the interface no longer uses after it draws.
     pub(crate) textures_free: Vec<egui::TextureId>,
-    /// The size and the scale of the window.
-    pub(crate) screen_descriptor: egui_wgpu::ScreenDescriptor,
+    /// The scale of the window, in physical pixels per point of the interface.
+    pub(crate) pixels_per_point: f32,
 }
 
 /// The last run of a job of a game.
@@ -705,7 +705,6 @@ pub(crate) fn build_frame_of_interface(
     let primitives = interface
         .context
         .tessellate(full_output.shapes, full_output.pixels_per_point);
-    let size = window.inner_size();
     let (mut textures_set, mut textures_free) = interface
         .draw_data
         .take()
@@ -724,10 +723,7 @@ pub(crate) fn build_frame_of_interface(
         primitives,
         textures_set,
         textures_free,
-        screen_descriptor: egui_wgpu::ScreenDescriptor {
-            size_in_pixels: [size.width, size.height],
-            pixels_per_point: full_output.pixels_per_point,
-        },
+        pixels_per_point: full_output.pixels_per_point,
     });
 }
 

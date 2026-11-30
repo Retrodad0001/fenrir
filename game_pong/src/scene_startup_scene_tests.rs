@@ -90,7 +90,8 @@ fn try_measure_places_of_menu(places_menu_choices: &[FRect; 2]) -> bool {
 }
 
 #[test]
-fn scene_assert_that_choosing_quit_game_in_startup_menu_requests_quit() {
+fn scene_given_world_is_in_startup_scene_when_quit_game_is_chosen_with_down_and_choose_keys_then_quit_is_requested()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -111,7 +112,8 @@ fn scene_assert_that_choosing_quit_game_in_startup_menu_requests_quit() {
 }
 
 #[test]
-fn scene_assert_that_choosing_quit_game_requests_quit_with_the_enter_key() {
+fn scene_given_quit_game_is_marked_in_startup_menu_when_enter_key_is_pressed_then_quit_is_requested()
+ {
     const CURRENT_MENU_CHOICE: SceneStartupMenuChoiceKind = SceneStartupMenuChoiceKind::QuitGame;
     const CURRENT_KEY: KeyCode = KeyCode::Enter;
     let game = press_key_down_in_startup_menu(CURRENT_MENU_CHOICE, CURRENT_KEY);
@@ -125,7 +127,8 @@ fn scene_assert_that_choosing_quit_game_requests_quit_with_the_enter_key() {
 }
 
 #[test]
-fn scene_assert_that_choosing_quit_game_requests_quit_with_the_numpad_enter_key() {
+fn scene_given_quit_game_is_marked_in_startup_menu_when_numpad_enter_key_is_pressed_then_quit_is_requested()
+ {
     const CURRENT_MENU_CHOICE: SceneStartupMenuChoiceKind = SceneStartupMenuChoiceKind::QuitGame;
     const CURRENT_KEY: KeyCode = KeyCode::NumpadEnter;
     let game = press_key_down_in_startup_menu(CURRENT_MENU_CHOICE, CURRENT_KEY);
@@ -139,7 +142,8 @@ fn scene_assert_that_choosing_quit_game_requests_quit_with_the_numpad_enter_key(
 }
 
 #[test]
-fn scene_assert_that_choosing_quit_game_requests_quit_with_the_space_key() {
+fn scene_given_quit_game_is_marked_in_startup_menu_when_space_key_is_pressed_then_quit_is_requested()
+ {
     const CURRENT_MENU_CHOICE: SceneStartupMenuChoiceKind = SceneStartupMenuChoiceKind::QuitGame;
     const CURRENT_KEY: KeyCode = KeyCode::Space;
     let game = press_key_down_in_startup_menu(CURRENT_MENU_CHOICE, CURRENT_KEY);
@@ -153,7 +157,7 @@ fn scene_assert_that_choosing_quit_game_requests_quit_with_the_space_key() {
 }
 
 #[test]
-fn integration_assert_that_click_on_quit_game_requests_quit_with_the_mouse() {
+fn render_given_startup_menu_is_shown_when_quit_game_is_clicked_then_quit_is_requested() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -203,7 +207,8 @@ fn integration_assert_that_click_on_quit_game_requests_quit_with_the_mouse() {
 }
 
 #[test]
-fn integration_assert_that_click_on_start_game_starts_the_game_with_the_mouse() {
+fn render_given_startup_menu_is_shown_when_start_game_is_clicked_then_game_scene_starts_after_collapse()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -255,7 +260,8 @@ fn integration_assert_that_click_on_start_game_starts_the_game_with_the_mouse() 
 }
 
 #[test]
-fn integration_assert_that_click_outside_start_game_keeps_startup_scene() {
+fn render_given_startup_menu_is_shown_when_click_misses_start_game_then_startup_scene_stays_after_collapse_ticks()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -306,7 +312,7 @@ fn integration_assert_that_click_outside_start_game_keeps_startup_scene() {
 }
 
 #[test]
-fn integration_assert_that_click_outside_start_game_starts_no_collapse() {
+fn render_given_startup_menu_is_shown_when_click_misses_start_game_then_no_collapse_starts() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -359,7 +365,8 @@ fn integration_assert_that_click_outside_start_game_starts_no_collapse() {
 }
 
 #[test]
-fn integration_assert_that_click_outside_the_menu_items_does_nothing_with_the_mouse() {
+fn render_given_start_game_is_marked_in_startup_menu_when_click_lands_outside_menu_items_then_startup_scene_state_stays_unchanged()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -421,7 +428,7 @@ fn integration_assert_that_click_outside_the_menu_items_does_nothing_with_the_mo
 }
 
 #[test]
-fn scene_assert_that_down_key_on_last_menu_item_marks_first_item() {
+fn scene_given_last_menu_item_is_marked_when_down_key_is_pressed_then_first_menu_item_is_marked() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -457,7 +464,7 @@ fn scene_assert_that_down_key_on_last_menu_item_marks_first_item() {
 }
 
 #[test]
-fn scene_assert_that_down_marks_quit_game_with_keys() {
+fn scene_given_start_game_is_marked_when_down_key_is_pressed_then_quit_game_is_marked() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -492,7 +499,7 @@ fn scene_assert_that_down_marks_quit_game_with_keys() {
 }
 
 #[test]
-fn scene_assert_that_down_marks_quit_game_with_the_arrow_down_key() {
+fn scene_given_start_game_is_marked_when_arrow_down_key_is_pressed_then_quit_game_is_marked() {
     const CURRENT_MENU_CHOICE: SceneStartupMenuChoiceKind = SceneStartupMenuChoiceKind::StartGame;
     const CURRENT_KEY: KeyCode = KeyCode::ArrowDown;
     let mut game = press_key_down_in_startup_menu(CURRENT_MENU_CHOICE, CURRENT_KEY);
@@ -513,7 +520,7 @@ fn scene_assert_that_down_marks_quit_game_with_the_arrow_down_key() {
 }
 
 #[test]
-fn scene_assert_that_down_marks_quit_game_with_the_s_key() {
+fn scene_given_start_game_is_marked_when_s_key_is_pressed_then_quit_game_is_marked() {
     const CURRENT_MENU_CHOICE: SceneStartupMenuChoiceKind = SceneStartupMenuChoiceKind::StartGame;
     const CURRENT_KEY: KeyCode = KeyCode::KeyS;
     let mut game = press_key_down_in_startup_menu(CURRENT_MENU_CHOICE, CURRENT_KEY);
@@ -534,7 +541,7 @@ fn scene_assert_that_down_marks_quit_game_with_the_s_key() {
 }
 
 #[test]
-fn integration_assert_that_pointer_over_quit_game_marks_quit_game_with_the_mouse() {
+fn render_given_start_game_is_marked_when_pointer_moves_over_quit_game_then_quit_game_is_marked() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -602,7 +609,7 @@ fn integration_assert_that_pointer_over_quit_game_marks_quit_game_with_the_mouse
 }
 
 #[test]
-fn integration_assert_that_pointer_over_start_game_marks_start_game_with_the_mouse() {
+fn render_given_quit_game_is_marked_when_pointer_moves_over_start_game_then_start_game_is_marked() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -670,7 +677,8 @@ fn integration_assert_that_pointer_over_start_game_marks_start_game_with_the_mou
 }
 
 #[test]
-fn scene_assert_that_startup_scene_still_shows_one_tick_before_collapse_ends() {
+fn scene_given_startup_scene_is_collapsing_when_collapse_runs_until_one_tick_before_its_end_then_startup_scene_still_shows()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -696,7 +704,7 @@ fn scene_assert_that_startup_scene_still_shows_one_tick_before_collapse_ends() {
 }
 
 #[test]
-fn scene_assert_that_up_key_on_first_menu_item_marks_last_item() {
+fn scene_given_first_menu_item_is_marked_when_up_key_is_pressed_then_last_menu_item_is_marked() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -732,7 +740,7 @@ fn scene_assert_that_up_key_on_first_menu_item_marks_last_item() {
 }
 
 #[test]
-fn scene_assert_that_up_marks_start_game_with_keys() {
+fn scene_given_quit_game_is_marked_when_up_key_is_pressed_then_start_game_is_marked() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -767,7 +775,7 @@ fn scene_assert_that_up_marks_start_game_with_keys() {
 }
 
 #[test]
-fn scene_assert_that_up_marks_start_game_with_the_arrow_up_key() {
+fn scene_given_quit_game_is_marked_when_arrow_up_key_is_pressed_then_start_game_is_marked() {
     const CURRENT_MENU_CHOICE: SceneStartupMenuChoiceKind = SceneStartupMenuChoiceKind::QuitGame;
     const CURRENT_KEY: KeyCode = KeyCode::ArrowUp;
     let mut game = press_key_down_in_startup_menu(CURRENT_MENU_CHOICE, CURRENT_KEY);
@@ -788,7 +796,7 @@ fn scene_assert_that_up_marks_start_game_with_the_arrow_up_key() {
 }
 
 #[test]
-fn scene_assert_that_up_marks_start_game_with_the_w_key() {
+fn scene_given_quit_game_is_marked_when_w_key_is_pressed_then_start_game_is_marked() {
     const CURRENT_MENU_CHOICE: SceneStartupMenuChoiceKind = SceneStartupMenuChoiceKind::QuitGame;
     const CURRENT_KEY: KeyCode = KeyCode::KeyW;
     let mut game = press_key_down_in_startup_menu(CURRENT_MENU_CHOICE, CURRENT_KEY);

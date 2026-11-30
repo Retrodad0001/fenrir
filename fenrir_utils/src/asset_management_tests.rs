@@ -64,22 +64,21 @@ fn remove_directory_of_test(pack_of_the_test: &PackOfTest) {
     }
 }
 
-#[test]
-fn assert_that_a_pack_loaded_from_its_bytes_holds_every_asset_that_was_written() {
-    const CURRENT_GAME_TITLE: &str = "test_load_pack_from_bytes";
-    let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
+const TWO_ASSETS_OF_TEST: [AssetToPack<'static>; 2] = [
+    AssetToPack {
+        name: "a.txt",
+        content: &[1, 2, 3],
+    },
+    AssetToPack {
+        name: "b.txt",
+        content: &[4, 5],
+    },
+];
 
-    const CURRENT_ASSETS: [AssetToPack<'static>; 2] = [
-        AssetToPack {
-            name: "a.txt",
-            content: &[1, 2, 3],
-        },
-        AssetToPack {
-            name: "b.txt",
-            content: &[4, 5],
-        },
-    ];
-    let written = try_write_pack(&pack_of_the_test.path, &CURRENT_ASSETS);
+#[must_use]
+fn load_pack_of_two_assets_from_its_bytes(game_title: &str) -> Pack {
+    let pack_of_the_test = make_directory_and_path_of_pack_of_test(game_title);
+    let written = try_write_pack(&pack_of_the_test.path, &TWO_ASSETS_OF_TEST);
     assert!(written, "the pack of the test should be written");
     let bytes_of_the_pack = fs::read(&pack_of_the_test.path);
     remove_directory_of_test(&pack_of_the_test);
@@ -94,8 +93,13 @@ fn assert_that_a_pack_loaded_from_its_bytes_holds_every_asset_that_was_written()
         pack.is_some(),
         "the pack of the test should be loaded from its bytes"
     );
-    let pack = pack.unwrap_or_default();
+    pack.unwrap_or_default()
+}
 
+#[test]
+fn given_there_is_a_pack_with_two_assets_when_it_is_loaded_from_its_bytes_then_it_holds_two_entries()
+ {
+    let pack = load_pack_of_two_assets_from_its_bytes("test_load_pack_from_bytes_count");
     let asset_count = pack.entries.len();
 
     const EXPECTED_ASSET_COUNT: usize = 2;
@@ -103,9 +107,15 @@ fn assert_that_a_pack_loaded_from_its_bytes_holds_every_asset_that_was_written()
         asset_count, EXPECTED_ASSET_COUNT,
         "the count of the assets in the pack loaded from its bytes should be {EXPECTED_ASSET_COUNT}, it is {asset_count}"
     );
-    let bytes_of_the_asset = find_asset_in_pack(&pack, CURRENT_ASSETS[1].name);
+}
 
-    const EXPECTED_BYTES: &[u8] = CURRENT_ASSETS[1].content;
+#[test]
+fn given_there_is_a_pack_with_two_assets_when_it_is_loaded_from_its_bytes_then_second_asset_holds_its_bytes()
+ {
+    let pack = load_pack_of_two_assets_from_its_bytes("test_load_pack_from_bytes_bytes");
+    let bytes_of_the_asset = find_asset_in_pack(&pack, TWO_ASSETS_OF_TEST[1].name);
+
+    const EXPECTED_BYTES: &[u8] = TWO_ASSETS_OF_TEST[1].content;
     assert_eq!(
         bytes_of_the_asset.as_deref(),
         Some(EXPECTED_BYTES),
@@ -114,7 +124,7 @@ fn assert_that_a_pack_loaded_from_its_bytes_holds_every_asset_that_was_written()
 }
 
 #[test]
-fn assert_that_a_pack_with_an_asset_is_written() {
+fn given_pack_with_asset_when_it_is_written_then_writing_succeeds() {
     const CURRENT_GAME_TITLE: &str = "test_try_write_pack";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
 
@@ -133,7 +143,7 @@ fn assert_that_a_pack_with_an_asset_is_written() {
 }
 
 #[test]
-fn assert_that_a_written_pack_is_saved_as_a_file() {
+fn given_pack_with_asset_when_it_is_written_then_its_file_exists() {
     const CURRENT_GAME_TITLE: &str = "test_try_write_pack_saved_as_file";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
 
@@ -160,7 +170,7 @@ fn assert_that_a_written_pack_is_saved_as_a_file() {
 }
 
 #[test]
-fn assert_that_an_asset_found_in_a_pack_holds_bytes_that_were_written() {
+fn given_there_is_a_pack_in_memory_with_asset_when_asset_is_looked_up_then_it_holds_its_bytes() {
     const CURRENT_GAME_TITLE: &str = "test_find_asset_in_pack";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
 
@@ -196,7 +206,7 @@ fn assert_that_an_asset_found_in_a_pack_holds_bytes_that_were_written() {
 }
 
 #[test]
-fn assert_that_asset_missing_from_pack_is_not_found() {
+fn given_there_is_a_pack_in_memory_without_asset_when_asset_is_looked_up_then_it_is_not_found() {
     const CURRENT_GAME_TITLE: &str = "test_find_missing_asset_in_pack";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
     let written = try_write_pack(
@@ -222,7 +232,7 @@ fn assert_that_asset_missing_from_pack_is_not_found() {
 }
 
 #[test]
-fn assert_that_loaded_pack_without_assets_holds_no_entries() {
+fn given_there_is_a_pack_without_assets_when_it_is_loaded_then_it_holds_no_entries() {
     const CURRENT_GAME_TITLE: &str = "test_load_empty_pack";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
     let written = try_write_pack(&pack_of_the_test.path, &[]);
@@ -243,7 +253,7 @@ fn assert_that_loaded_pack_without_assets_holds_no_entries() {
 }
 
 #[test]
-fn assert_that_pack_without_assets_is_written() {
+fn given_pack_without_assets_when_it_is_written_then_writing_succeeds() {
     const CURRENT_GAME_TITLE: &str = "test_try_write_empty_pack";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
     let written = try_write_pack(&pack_of_the_test.path, &[]);
@@ -257,7 +267,8 @@ fn assert_that_pack_without_assets_is_written() {
 }
 
 #[test]
-fn assert_that_shader_code_is_loaded_from_a_pack() {
+fn given_there_is_a_pack_in_memory_with_shader_when_shader_is_loaded_then_its_code_is_code_of_the_shader()
+ {
     const CURRENT_GAME_TITLE: &str = "test_load_code_of_shader";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
 
@@ -287,7 +298,7 @@ fn assert_that_shader_code_is_loaded_from_a_pack() {
 }
 
 #[test]
-fn assert_that_shader_missing_from_pack_is_not_loaded() {
+fn given_there_is_a_pack_in_memory_without_shader_when_shader_is_loaded_then_no_code_is_loaded() {
     const CURRENT_GAME_TITLE: &str = "test_load_missing_shader";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
     let written = try_write_pack(
@@ -316,13 +327,14 @@ fn assert_that_shader_missing_from_pack_is_not_loaded() {
 #[should_panic(
     expected = "the pack entry sprite.png has the offset 16 and the size -8, which are not both 0 or more"
 )]
-fn assert_that_pack_entry_with_negative_size_stops_on_assert() {
+fn given_size_of_minus_8_when_pack_entry_is_made_then_it_stops_on_assert() {
     const CURRENT_SIZE: isize = -8;
     let _pack_entry = PackEntry::new(String::from("sprite.png"), 16, CURRENT_SIZE);
 }
 
 #[test]
-fn assert_that_an_image_in_a_pack_loads_as_a_surface_of_its_size() {
+fn given_there_is_a_pack_in_memory_with_image_when_image_is_loaded_as_surface_then_surface_has_size_of_image()
+ {
     const CURRENT_GAME_TITLE: &str = "test_load_surface_from_pack";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
 
@@ -361,7 +373,8 @@ fn assert_that_an_image_in_a_pack_loads_as_a_surface_of_its_size() {
 }
 
 #[test]
-fn assert_that_asset_that_is_no_image_does_not_load_as_surface() {
+fn given_there_is_a_pack_in_memory_with_asset_that_is_no_image_when_it_is_loaded_as_surface_then_no_surface_is_loaded()
+ {
     const CURRENT_GAME_TITLE: &str = "test_load_surface_of_no_image";
     let pack_of_the_test = make_directory_and_path_of_pack_of_test(CURRENT_GAME_TITLE);
 
@@ -389,7 +402,8 @@ fn assert_that_asset_that_is_no_image_does_not_load_as_surface() {
 }
 
 #[test]
-fn integration_assert_that_atlas_array_layers_take_largest_width_and_height_of_its_atlases() {
+fn render_given_atlases_of_4_by_2_and_2_by_8_when_atlas_array_is_created_then_its_layers_are_4_by_8()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     assert!(
         gpu_of_the_test.is_some(),

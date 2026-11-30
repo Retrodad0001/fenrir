@@ -14,7 +14,7 @@ use crate::core_game_settings::{GameSettings, SETTINGS_AT_START};
 use crate::core_graphics::{FontDescription, create_render_configuration_of_dimpact_chill_game};
 use crate::core_input::InputCommand;
 use crate::core_rendering::{FONT_COUNT, PIXELS_PER_METER};
-use crate::scene_game::is_collider_on_place_in_cell;
+use crate::scene_game::{CellBlockingKind, is_collider_on_place_in_cell};
 use crate::scenes::{read_world_state_of_game, read_world_state_of_game_mut};
 use crate::test_helper::{
     calculate_ticks_of_one_cell_of_enemy, calculate_ticks_of_one_cell_of_player,
@@ -35,9 +35,80 @@ use glam::{IVec2, Vec2};
 
 const BOMB_LIMIT_OF_THE_PLAYER_WHO_CHOOSES_NEXT_LEVEL: i32 = 3;
 const CELL_OF_THE_DESTRUCTIBLE_WALL_BESIDE_THE_BOMB: IVec2 = IVec2::new(2, 1);
+/// The free cell away from the border of the level on which an entity stands next to the wall or
+/// the bomb that blocks its move.
+const CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK: IVec2 = IVec2::new(5, 5);
+/// The cell of the skeleton that one blast hits.
+const CELL_OF_THE_SKELETON_IN_ONE_BLAST: IVec2 = IVec2::new(5, 1);
 const CELL_OF_THE_SOLID_WALL_BESIDE_THE_BOMB: IVec2 = IVec2::new(0, 1);
-const DISTANCES_OF_THE_WALLS_ON_EACH_ARM: [i32; 2] = [1, 2];
 const LIVES_OF_THE_PLAYER_WHO_CHOOSES_NEXT_LEVEL: i32 = 2;
+
+/// A side of a cell: the way an entity moves to the cell next to it, and the arm of a blast that
+/// reaches out to that side.
+#[derive(Clone, Copy, Debug)]
+enum DirectionKind {
+    /// Up, to the cell above.
+    Up,
+    /// Down, to the cell below.
+    Down,
+    /// Left, to the cell on the left.
+    Left,
+    /// Right, to the cell on the right.
+    Right,
+}
+
+impl DirectionKind {
+    /// Returns the index of the arm of a blast that reaches out to this side, as
+    /// `calculate_cell_of_arm` counts the arms.
+    #[must_use]
+    const fn read_arm_index(self) -> usize {
+        match self {
+            Self::Up => 0,
+            Self::Down => 1,
+            Self::Left => 2,
+            Self::Right => 3,
+        }
+    }
+
+    /// Returns the cell next to a cell on this side.
+    #[must_use]
+    fn calculate_next_cell(self, cell: IVec2) -> IVec2 {
+        calculate_cell_of_arm(cell, self.read_arm_index(), 1)
+    }
+
+    /// Returns how the messages of the asserts name a cell on this side of another cell.
+    #[must_use]
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Up => "above",
+            Self::Down => "below",
+            Self::Left => "left of",
+            Self::Right => "right of",
+        }
+    }
+
+    /// Returns the side across from this side.
+    #[must_use]
+    const fn opposite(self) -> Self {
+        match self {
+            Self::Up => Self::Down,
+            Self::Down => Self::Up,
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+
+    /// Returns the command of the key that moves the player to this side.
+    #[must_use]
+    const fn read_command_of_the_move_key(self) -> InputCommand {
+        match self {
+            Self::Up => InputCommand::KeyMoveUp,
+            Self::Down => InputCommand::KeyMoveDown,
+            Self::Left => InputCommand::KeyMoveLeft,
+            Self::Right => InputCommand::KeyMoveRight,
+        }
+    }
+}
 
 fn drop_bomb_walk_one_cell_and_drop_again(game: &mut GameInfo<'_>) {
     const CURRENT_TICKS_DROPPING_A_BOMB: usize = 1;
@@ -181,12 +252,18 @@ fn set_up_a_new_game_of_the_test(game: &mut GameInfo<'_>, game_settings: GameSet
     level_set_up
 }
 
-#[test]
-fn scene_assert_that_a_bat_does_not_step_into_a_wall() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
+/// Sets up a new game of the test whose level holds no solid or destructible walls besides the
+/// pillars, no enemies and no pickups, with the player on a cell.
+///
+/// Returns whether the world of the test is in the game scene, which the helper checks.
+#[must_use]
+fn set_up_an_empty_level_with_the_player_in_cell(
+    game: &mut GameInfo<'_>,
+    game_settings: GameSettings,
+    cell_of_the_player: IVec2,
+) -> bool {
+    if !set_up_a_new_game_of_the_test(game, game_settings) {
+        return false;
     }
 
     let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
@@ -195,11 +272,11 @@ fn scene_assert_that_a_bat_does_not_step_into_a_wall() {
         "the world of the test starts in the game scene"
     );
     let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
+        return false;
     };
 
     world_state_game_world_state.player = create_player_in_cell(
-        START_CELL_OF_THE_PLAYER,
+        cell_of_the_player,
         game_settings.bombs_lit_at_a_time,
         game_settings.lives_at_the_start,
         game_settings.player_max_speed_meters_per_second,
@@ -211,33 +288,207 @@ fn scene_assert_that_a_bat_does_not_step_into_a_wall() {
         .wall_destructible_count = 0;
     world_state_game_world_state.enemy_count = 0;
     world_state_game_world_state.level_grid.pickup_count = 0;
+    world_state_game_world_state.enemies_alive =
+        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
 
-    const CURRENT_ENEMY_CELL: IVec2 = IVec2::new(5, 1);
-    const CURRENT_WALL_CELL: IVec2 = IVec2::new(CURRENT_ENEMY_CELL.x + 1, CURRENT_ENEMY_CELL.y);
+    true
+}
+
+/// Puts the player on a free cell away from the border with a wall of a kind on the cell next to
+/// it on a side, holds the key toward the wall for the ticks of one cell, and asserts that the
+/// player stays on the center of its own cell.
+fn assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+    wall_kind: CellBlockingKind,
+    direction: DirectionKind,
+) {
+    let game_settings = SETTINGS_AT_START;
+    let mut game = GameInfo::default();
+    if !set_up_an_empty_level_with_the_player_in_cell(
+        &mut game,
+        game_settings,
+        CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK,
+    ) {
+        return;
+    }
+
+    let Some(world_state_game_world_state) =
+        read_world_state_of_game_mut(game.current_scene.as_mut())
+    else {
+        return;
+    };
+
+    let cell_of_the_wall = direction.calculate_next_cell(CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK);
+    let name_of_the_wall = match wall_kind {
+        CellBlockingKind::Solid => {
+            if let Some(cell_of_the_solid_wall) = world_state_game_world_state
+                .level_grid
+                .walls_solid
+                .get_mut(world_state_game_world_state.level_grid.wall_solid_count)
+            {
+                *cell_of_the_solid_wall = cell_of_the_wall;
+            }
+            world_state_game_world_state.level_grid.wall_solid_count += 1;
+
+            "solid wall"
+        }
+        CellBlockingKind::Destructible => {
+            let wall = Wall::new(cell_of_the_wall, true);
+            write_at(
+                &mut world_state_game_world_state.level_grid.walls_destructible,
+                world_state_game_world_state
+                    .level_grid
+                    .wall_destructible_count,
+                wall,
+            );
+            world_state_game_world_state
+                .level_grid
+                .wall_destructible_count += 1;
+
+            "destructible wall"
+        }
+        CellBlockingKind::Free => "free cell",
+    };
+
+    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_player();
+    run_frames_with_commands(
+        &mut game,
+        &[direction.read_command_of_the_move_key()],
+        ticks_of_one_cell,
+    );
+
+    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
+    assert!(
+        world_state_game_at_the_end.is_some(),
+        "the world of the test is in the game scene after the last step"
+    );
+    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
+        return;
+    };
+
+    let place_of_the_player = IVec2::new(
+        world_state_game_at_the_end.player.collider.x,
+        world_state_game_at_the_end.player.collider.y,
+    );
+
+    const EXPECTED_PLACE: IVec2 = IVec2::new(82 * METER / 100, 82 * METER / 100);
+    assert!(
+        place_of_the_player == EXPECTED_PLACE,
+        "the player that held the key toward the {name_of_the_wall} {} it at the cell {cell_of_the_wall} for {ticks_of_one_cell} ticks should stay on the center {EXPECTED_PLACE} of its own cell {CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK}, it stands on {place_of_the_player}",
+        direction.name()
+    );
+}
+
+/// Puts the player on the cell next to a free cell away from the border, lets it drop a bomb and
+/// walk one cell away from the bomb onto that free cell, holds the key toward the bomb for the
+/// ticks of one cell, and asserts that the player stays on the center of its own cell.
+fn assert_that_player_next_to_its_bomb_stays_on_center_of_its_own_cell(direction: DirectionKind) {
+    let game_settings = SETTINGS_AT_START;
+    let mut game = GameInfo::default();
+    let cell_of_the_bomb = direction.calculate_next_cell(CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK);
+    if !set_up_an_empty_level_with_the_player_in_cell(&mut game, game_settings, cell_of_the_bomb) {
+        return;
+    }
+
+    const CURRENT_TICKS_DROPPING_THE_BOMB: usize = 1;
+    run_frames_with_commands(
+        &mut game,
+        &[InputCommand::KeyDropBomb],
+        CURRENT_TICKS_DROPPING_THE_BOMB,
+    );
+    run_frames_with_commands(
+        &mut game,
+        &[direction.opposite().read_command_of_the_move_key()],
+        calculate_ticks_of_one_cell_of_player(),
+    );
+
+    let world_state_game_beside_the_bomb = read_world_state_of_game(game.current_scene.as_ref());
+    assert!(
+        world_state_game_beside_the_bomb.is_some_and(|world_state_game| {
+            world_state_game.bomb_count == 1
+                && world_state_game
+                    .bombs
+                    .first()
+                    .is_some_and(|bomb| bomb.lit && bomb.cell == cell_of_the_bomb)
+        }),
+        "the world of the test holds the lit bomb of the player at the cell {cell_of_the_bomb}"
+    );
+
+    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_player();
+    run_frames_with_commands(
+        &mut game,
+        &[direction.read_command_of_the_move_key()],
+        ticks_of_one_cell,
+    );
+
+    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
+    assert!(
+        world_state_game_at_the_end.is_some(),
+        "the world of the test is in the game scene after the last step"
+    );
+    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
+        return;
+    };
+
+    let place_of_the_player = IVec2::new(
+        world_state_game_at_the_end.player.collider.x,
+        world_state_game_at_the_end.player.collider.y,
+    );
+
+    const EXPECTED_PLACE: IVec2 = IVec2::new(82 * METER / 100, 82 * METER / 100);
+    assert!(
+        place_of_the_player == EXPECTED_PLACE,
+        "the player that held the key toward its bomb {} it at the cell {cell_of_the_bomb} for {ticks_of_one_cell} ticks should stay on the center {EXPECTED_PLACE} of its own cell {CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK}, it stands on {place_of_the_player}",
+        direction.name()
+    );
+}
+
+/// Puts an enemy of a kind on a free cell away from the border with a solid wall on the cell
+/// next to it on a side and a path that runs through the wall, runs the ticks of one cell, and
+/// asserts that the enemy keeps its target cell.
+fn assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+    enemy_kind: EnemyKind,
+    direction: DirectionKind,
+) {
+    let game_settings = SETTINGS_AT_START;
+    let mut game = GameInfo::default();
+    if !set_up_an_empty_level_with_the_player_in_cell(
+        &mut game,
+        game_settings,
+        START_CELL_OF_THE_PLAYER,
+    ) {
+        return;
+    }
+
+    let Some(world_state_game_world_state) =
+        read_world_state_of_game_mut(game.current_scene.as_mut())
+    else {
+        return;
+    };
+
+    let cell_of_the_wall = direction.calculate_next_cell(CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK);
     if let Some(cell_of_the_solid_wall) = world_state_game_world_state
         .level_grid
         .walls_solid
         .get_mut(world_state_game_world_state.level_grid.wall_solid_count)
     {
-        *cell_of_the_solid_wall = CURRENT_WALL_CELL;
+        *cell_of_the_solid_wall = cell_of_the_wall;
     }
     world_state_game_world_state.level_grid.wall_solid_count += 1;
 
-    const CURRENT_ENEMY_KIND: EnemyKind = EnemyKind::Bat;
-    const CURRENT_PATH: [IVec2; 2] = [
-        CURRENT_WALL_CELL,
-        IVec2::new(CURRENT_WALL_CELL.x + 1, CURRENT_WALL_CELL.y),
+    let path_through_the_wall = [
+        cell_of_the_wall,
+        direction.calculate_next_cell(cell_of_the_wall),
     ];
     let index_of_the_enemy = put_a_moving_enemy_with_a_path_in_cell(
         world_state_game_world_state,
-        CURRENT_ENEMY_KIND,
-        CURRENT_ENEMY_CELL,
-        &CURRENT_PATH,
+        enemy_kind,
+        CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK,
+        &path_through_the_wall,
         game_settings,
     );
     assert!(
         index_of_the_enemy.is_some(),
-        "the bat of the test is put into the world"
+        "the {enemy_kind:?} of the test is put into the world"
     );
     let Some(index_of_the_enemy) = index_of_the_enemy else {
         return;
@@ -260,10 +511,463 @@ fn scene_assert_that_a_bat_does_not_step_into_a_wall() {
         .get(index_of_the_enemy)
         .map_or_default(|enemy| enemy.target_cell);
 
-    const EXPECTED_TARGET_CELL: IVec2 = CURRENT_ENEMY_CELL;
+    const EXPECTED_TARGET_CELL: IVec2 = CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK;
     assert!(
         target_cell_of_the_enemy == EXPECTED_TARGET_CELL,
-        "the bat whose next path cell {CURRENT_WALL_CELL} is a solid wall should keep its target cell {EXPECTED_TARGET_CELL} after the {ticks_of_one_cell} ticks of one cell, its target cell is {target_cell_of_the_enemy}"
+        "the {enemy_kind:?} whose next path cell {cell_of_the_wall} {} it is a solid wall should keep its target cell {EXPECTED_TARGET_CELL} after the {ticks_of_one_cell} ticks of one cell, its target cell is {target_cell_of_the_enemy}",
+        direction.name()
+    );
+}
+
+/// Puts an enemy of a kind on a free cell away from the border with a lit bomb on the cell next
+/// to it on a side and a path that runs through the bomb, runs the ticks of one cell, and asserts
+/// that the enemy stays on the center of its own cell.
+fn assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+    enemy_kind: EnemyKind,
+    direction: DirectionKind,
+) {
+    let game_settings = SETTINGS_AT_START;
+    let mut game = GameInfo::default();
+    if !set_up_an_empty_level_with_the_player_in_cell(
+        &mut game,
+        game_settings,
+        START_CELL_OF_THE_PLAYER,
+    ) {
+        return;
+    }
+
+    let Some(world_state_game_world_state) =
+        read_world_state_of_game_mut(game.current_scene.as_mut())
+    else {
+        return;
+    };
+
+    let cell_of_the_bomb = direction.calculate_next_cell(CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK);
+    let path_through_the_bomb = [
+        cell_of_the_bomb,
+        direction.calculate_next_cell(cell_of_the_bomb),
+    ];
+    let index_of_the_enemy = put_a_moving_enemy_with_a_path_in_cell(
+        world_state_game_world_state,
+        enemy_kind,
+        CELL_OF_THE_ENTITY_NEXT_TO_THE_BLOCK,
+        &path_through_the_bomb,
+        game_settings,
+    );
+    assert!(
+        index_of_the_enemy.is_some(),
+        "the {enemy_kind:?} of the test is put into the world"
+    );
+    let Some(index_of_the_enemy) = index_of_the_enemy else {
+        return;
+    };
+
+    let bomb = Bomb::new(cell_of_the_bomb, game_settings.bomb_fuse_ticks, true);
+    write_at(
+        &mut world_state_game_world_state.bombs,
+        world_state_game_world_state.bomb_count,
+        bomb,
+    );
+    world_state_game_world_state.bomb_count += 1;
+
+    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_enemy();
+    run_frames_with_commands(&mut game, &[], ticks_of_one_cell);
+
+    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
+    assert!(
+        world_state_game_at_the_end.is_some(),
+        "the world of the test is in the game scene after the last step"
+    );
+    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
+        return;
+    };
+
+    let collider_of_the_enemy_at_the_end = world_state_game_at_the_end
+        .enemies
+        .get(index_of_the_enemy)
+        .map_or_default(|enemy| enemy.collider);
+    let place_of_the_enemy = IVec2::new(
+        collider_of_the_enemy_at_the_end.x,
+        collider_of_the_enemy_at_the_end.y,
+    );
+
+    const EXPECTED_PLACE: IVec2 = IVec2::new(81 * METER / 100, 81 * METER / 100);
+    assert!(
+        place_of_the_enemy == EXPECTED_PLACE,
+        "the {enemy_kind:?} whose next cell {cell_of_the_bomb} {} it holds a lit bomb should stand on the center {EXPECTED_PLACE} of its own cell after the {ticks_of_one_cell} ticks of one cell, it stands on {place_of_the_enemy}",
+        direction.name()
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_solid_wall_when_player_moves_to_wall_above_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Solid,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_solid_wall_when_player_moves_to_wall_below_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Solid,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_solid_wall_when_player_moves_to_wall_left_of_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Solid,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_solid_wall_when_player_moves_to_wall_right_of_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Solid,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_solid_wall_when_bat_moves_to_wall_above_it_then_bat_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(EnemyKind::Bat, DirectionKind::Up);
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_solid_wall_when_bat_moves_to_wall_below_it_then_bat_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(EnemyKind::Bat, DirectionKind::Down);
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_solid_wall_when_bat_moves_to_wall_left_of_it_then_bat_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(EnemyKind::Bat, DirectionKind::Left);
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_solid_wall_when_bat_moves_to_wall_right_of_it_then_bat_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Bat,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_solid_wall_when_necromancer_moves_to_wall_above_it_then_necromancer_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_solid_wall_when_necromancer_moves_to_wall_below_it_then_necromancer_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_solid_wall_when_necromancer_moves_to_wall_left_of_it_then_necromancer_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_solid_wall_when_necromancer_moves_to_wall_right_of_it_then_necromancer_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_solid_wall_when_skeleton_moves_to_wall_above_it_then_skeleton_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_solid_wall_when_skeleton_moves_to_wall_below_it_then_skeleton_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_solid_wall_when_skeleton_moves_to_wall_left_of_it_then_skeleton_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_solid_wall_when_skeleton_moves_to_wall_right_of_it_then_skeleton_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_solid_wall_when_slime_moves_to_wall_above_it_then_slime_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(EnemyKind::Slime, DirectionKind::Up);
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_solid_wall_when_slime_moves_to_wall_below_it_then_slime_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Slime,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_solid_wall_when_slime_moves_to_wall_left_of_it_then_slime_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Slime,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_solid_wall_when_slime_moves_to_wall_right_of_it_then_slime_keeps_its_target_cell()
+ {
+    assert_that_enemy_next_to_solid_wall_keeps_its_target_cell(
+        EnemyKind::Slime,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_destructible_wall_when_player_moves_to_wall_above_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Destructible,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_destructible_wall_when_player_moves_to_wall_below_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Destructible,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_destructible_wall_when_player_moves_to_wall_left_of_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Destructible,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_destructible_wall_when_player_moves_to_wall_right_of_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_wall_stays_on_center_of_its_own_cell(
+        CellBlockingKind::Destructible,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_next_to_its_bomb_when_player_moves_to_bomb_above_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_its_bomb_stays_on_center_of_its_own_cell(DirectionKind::Up);
+}
+
+#[test]
+fn scene_given_player_stands_next_to_its_bomb_when_player_moves_to_bomb_below_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_its_bomb_stays_on_center_of_its_own_cell(DirectionKind::Down);
+}
+
+#[test]
+fn scene_given_player_stands_next_to_its_bomb_when_player_moves_to_bomb_left_of_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_its_bomb_stays_on_center_of_its_own_cell(DirectionKind::Left);
+}
+
+#[test]
+fn scene_given_player_stands_next_to_its_bomb_when_player_moves_to_bomb_right_of_it_then_player_stays_on_center_of_its_own_cell()
+ {
+    assert_that_player_next_to_its_bomb_stays_on_center_of_its_own_cell(DirectionKind::Right);
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_lit_bomb_when_bat_moves_to_bomb_above_it_then_bat_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Bat,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_lit_bomb_when_bat_moves_to_bomb_below_it_then_bat_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Bat,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_lit_bomb_when_bat_moves_to_bomb_left_of_it_then_bat_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Bat,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_bat_stands_next_to_lit_bomb_when_bat_moves_to_bomb_right_of_it_then_bat_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Bat,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_lit_bomb_when_necromancer_moves_to_bomb_above_it_then_necromancer_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_lit_bomb_when_necromancer_moves_to_bomb_below_it_then_necromancer_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_lit_bomb_when_necromancer_moves_to_bomb_left_of_it_then_necromancer_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_necromancer_stands_next_to_lit_bomb_when_necromancer_moves_to_bomb_right_of_it_then_necromancer_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Necromancer,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_lit_bomb_when_skeleton_moves_to_bomb_above_it_then_skeleton_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_lit_bomb_when_skeleton_moves_to_bomb_below_it_then_skeleton_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_lit_bomb_when_skeleton_moves_to_bomb_left_of_it_then_skeleton_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_skeleton_stands_next_to_lit_bomb_when_skeleton_moves_to_bomb_right_of_it_then_skeleton_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Skeleton,
+        DirectionKind::Right,
+    );
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_lit_bomb_when_slime_moves_to_bomb_above_it_then_slime_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Slime,
+        DirectionKind::Up,
+    );
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_lit_bomb_when_slime_moves_to_bomb_below_it_then_slime_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Slime,
+        DirectionKind::Down,
+    );
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_lit_bomb_when_slime_moves_to_bomb_left_of_it_then_slime_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Slime,
+        DirectionKind::Left,
+    );
+}
+
+#[test]
+fn scene_given_slime_stands_next_to_lit_bomb_when_slime_moves_to_bomb_right_of_it_then_slime_stays_on_center_of_its_own_cell()
+ {
+    assert_that_enemy_next_to_lit_bomb_stays_on_center_of_its_own_cell(
+        EnemyKind::Slime,
+        DirectionKind::Right,
     );
 }
 
@@ -272,7 +976,8 @@ fn scene_assert_that_a_bat_does_not_step_into_a_wall() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_a_destroyed_wall_makes_its_cell_walkable_for_path_finder() {
+fn scene_given_enemy_closed_in_by_destructible_walls_when_blast_breaks_wall_beside_it_then_enemy_walks_into_cell_of_broken_wall()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -411,390 +1116,8 @@ fn scene_assert_that_a_destroyed_wall_makes_its_cell_walkable_for_path_finder() 
 }
 
 #[test]
-fn scene_assert_that_a_necromancer_does_not_step_into_a_wall() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
-    }
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
-    world_state_game_world_state.player = create_player_in_cell(
-        START_CELL_OF_THE_PLAYER,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-
-    const CURRENT_ENEMY_CELL: IVec2 = IVec2::new(5, 1);
-    const CURRENT_WALL_CELL: IVec2 = IVec2::new(CURRENT_ENEMY_CELL.x + 1, CURRENT_ENEMY_CELL.y);
-    if let Some(cell_of_the_solid_wall) = world_state_game_world_state
-        .level_grid
-        .walls_solid
-        .get_mut(world_state_game_world_state.level_grid.wall_solid_count)
-    {
-        *cell_of_the_solid_wall = CURRENT_WALL_CELL;
-    }
-    world_state_game_world_state.level_grid.wall_solid_count += 1;
-
-    const CURRENT_ENEMY_KIND: EnemyKind = EnemyKind::Necromancer;
-    const CURRENT_PATH: [IVec2; 2] = [
-        CURRENT_WALL_CELL,
-        IVec2::new(CURRENT_WALL_CELL.x + 1, CURRENT_WALL_CELL.y),
-    ];
-    let index_of_the_enemy = put_a_moving_enemy_with_a_path_in_cell(
-        world_state_game_world_state,
-        CURRENT_ENEMY_KIND,
-        CURRENT_ENEMY_CELL,
-        &CURRENT_PATH,
-        game_settings,
-    );
-    assert!(
-        index_of_the_enemy.is_some(),
-        "the necromancer of the test is put into the world"
-    );
-    let Some(index_of_the_enemy) = index_of_the_enemy else {
-        return;
-    };
-
-    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_enemy();
-    run_frames_with_commands(&mut game, &[], ticks_of_one_cell);
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let target_cell_of_the_enemy = world_state_game_at_the_end
-        .enemies
-        .get(index_of_the_enemy)
-        .map_or_default(|enemy| enemy.target_cell);
-
-    const EXPECTED_TARGET_CELL: IVec2 = CURRENT_ENEMY_CELL;
-    assert!(
-        target_cell_of_the_enemy == EXPECTED_TARGET_CELL,
-        "the necromancer whose next path cell {CURRENT_WALL_CELL} is a solid wall should keep its target cell {EXPECTED_TARGET_CELL} after the {ticks_of_one_cell} ticks of one cell, its target cell is {target_cell_of_the_enemy}"
-    );
-}
-
-#[test]
-fn scene_assert_that_a_skeleton_does_not_step_into_a_wall() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
-    }
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
-    world_state_game_world_state.player = create_player_in_cell(
-        START_CELL_OF_THE_PLAYER,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-
-    const CURRENT_ENEMY_CELL: IVec2 = IVec2::new(5, 1);
-    const CURRENT_WALL_CELL: IVec2 = IVec2::new(CURRENT_ENEMY_CELL.x + 1, CURRENT_ENEMY_CELL.y);
-    if let Some(cell_of_the_solid_wall) = world_state_game_world_state
-        .level_grid
-        .walls_solid
-        .get_mut(world_state_game_world_state.level_grid.wall_solid_count)
-    {
-        *cell_of_the_solid_wall = CURRENT_WALL_CELL;
-    }
-    world_state_game_world_state.level_grid.wall_solid_count += 1;
-
-    const CURRENT_ENEMY_KIND: EnemyKind = EnemyKind::Skeleton;
-    const CURRENT_PATH: [IVec2; 2] = [
-        CURRENT_WALL_CELL,
-        IVec2::new(CURRENT_WALL_CELL.x + 1, CURRENT_WALL_CELL.y),
-    ];
-    let index_of_the_enemy = put_a_moving_enemy_with_a_path_in_cell(
-        world_state_game_world_state,
-        CURRENT_ENEMY_KIND,
-        CURRENT_ENEMY_CELL,
-        &CURRENT_PATH,
-        game_settings,
-    );
-    assert!(
-        index_of_the_enemy.is_some(),
-        "the skeleton of the test is put into the world"
-    );
-    let Some(index_of_the_enemy) = index_of_the_enemy else {
-        return;
-    };
-
-    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_enemy();
-    run_frames_with_commands(&mut game, &[], ticks_of_one_cell);
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let target_cell_of_the_enemy = world_state_game_at_the_end
-        .enemies
-        .get(index_of_the_enemy)
-        .map_or_default(|enemy| enemy.target_cell);
-
-    const EXPECTED_TARGET_CELL: IVec2 = CURRENT_ENEMY_CELL;
-    assert!(
-        target_cell_of_the_enemy == EXPECTED_TARGET_CELL,
-        "the skeleton whose next path cell {CURRENT_WALL_CELL} is a solid wall should keep its target cell {EXPECTED_TARGET_CELL} after the {ticks_of_one_cell} ticks of one cell, its target cell is {target_cell_of_the_enemy}"
-    );
-}
-
-#[test]
-fn scene_assert_that_a_slime_does_not_step_into_a_wall() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
-    }
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
-    world_state_game_world_state.player = create_player_in_cell(
-        START_CELL_OF_THE_PLAYER,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-
-    const CURRENT_ENEMY_CELL: IVec2 = IVec2::new(5, 1);
-    const CURRENT_WALL_CELL: IVec2 = IVec2::new(CURRENT_ENEMY_CELL.x + 1, CURRENT_ENEMY_CELL.y);
-    if let Some(cell_of_the_solid_wall) = world_state_game_world_state
-        .level_grid
-        .walls_solid
-        .get_mut(world_state_game_world_state.level_grid.wall_solid_count)
-    {
-        *cell_of_the_solid_wall = CURRENT_WALL_CELL;
-    }
-    world_state_game_world_state.level_grid.wall_solid_count += 1;
-
-    const CURRENT_ENEMY_KIND: EnemyKind = EnemyKind::Slime;
-    const CURRENT_PATH: [IVec2; 2] = [
-        CURRENT_WALL_CELL,
-        IVec2::new(CURRENT_WALL_CELL.x + 1, CURRENT_WALL_CELL.y),
-    ];
-    let index_of_the_enemy = put_a_moving_enemy_with_a_path_in_cell(
-        world_state_game_world_state,
-        CURRENT_ENEMY_KIND,
-        CURRENT_ENEMY_CELL,
-        &CURRENT_PATH,
-        game_settings,
-    );
-    assert!(
-        index_of_the_enemy.is_some(),
-        "the slime of the test is put into the world"
-    );
-    let Some(index_of_the_enemy) = index_of_the_enemy else {
-        return;
-    };
-
-    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_enemy();
-    run_frames_with_commands(&mut game, &[], ticks_of_one_cell);
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let target_cell_of_the_enemy = world_state_game_at_the_end
-        .enemies
-        .get(index_of_the_enemy)
-        .map_or_default(|enemy| enemy.target_cell);
-
-    const EXPECTED_TARGET_CELL: IVec2 = CURRENT_ENEMY_CELL;
-    assert!(
-        target_cell_of_the_enemy == EXPECTED_TARGET_CELL,
-        "the slime whose next path cell {CURRENT_WALL_CELL} is a solid wall should keep its target cell {EXPECTED_TARGET_CELL} after the {ticks_of_one_cell} ticks of one cell, its target cell is {target_cell_of_the_enemy}"
-    );
-}
-
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the test follows the Odin test step by step"
-)]
-fn scene_assert_that_an_enemy_does_not_enter_a_cell_with_a_bomb() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
-    }
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
-    world_state_game_world_state.player = create_player_in_cell(
-        START_CELL_OF_THE_PLAYER,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
-
-    const CURRENT_ENEMY_CELL: IVec2 = IVec2::new(5, 1);
-    let collider_of_the_enemy =
-        calculate_collider_of_size_in_cell(CURRENT_ENEMY_CELL, game_settings.enemy_size, TILE_SIZE);
-
-    const CURRENT_PATH_STEP: usize = 0;
-    const CURRENT_STATE_TICK: i32 = 0;
-    let enemy = Enemy::new(
-        EnemyKind::Slime,
-        collider_of_the_enemy,
-        IVec2::new(0, 0),
-        true,
-        0,
-        EnemyStateKind::Moving,
-        CURRENT_STATE_TICK,
-        CURRENT_PATH_STEP,
-        CURRENT_ENEMY_CELL,
-        game_settings.enemy_max_speed_meters_per_second,
-        game_settings.enemy_hits_to_die,
-        game_settings.necromancer_spawn_ticks,
-    );
-    let index_of_the_enemy = world_state_game_world_state.enemy_count;
-    write_at(
-        &mut world_state_game_world_state.enemies,
-        index_of_the_enemy,
-        enemy,
-    );
-
-    const CURRENT_BOMB_CELL: IVec2 = IVec2::new(CURRENT_ENEMY_CELL.x + 1, CURRENT_ENEMY_CELL.y);
-    const CURRENT_PATH: [IVec2; 2] = [
-        CURRENT_BOMB_CELL,
-        IVec2::new(CURRENT_BOMB_CELL.x + 1, CURRENT_BOMB_CELL.y),
-    ];
-    if let Some(path) = world_state_game_world_state
-        .enemies
-        .get_mut(index_of_the_enemy)
-        .map(|enemy| &mut enemy.path)
-    {
-        for (cell_of_the_path, cell) in path.iter_mut().zip(CURRENT_PATH) {
-            *cell_of_the_path = cell;
-        }
-    }
-
-    if let Some(enemy) = world_state_game_world_state
-        .enemies
-        .get_mut(index_of_the_enemy)
-    {
-        enemy.path_length = CURRENT_PATH.len();
-    }
-    world_state_game_world_state.enemy_count += 1;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
-
-    let bomb = Bomb::new(CURRENT_BOMB_CELL, game_settings.bomb_fuse_ticks, true);
-    write_at(
-        &mut world_state_game_world_state.bombs,
-        world_state_game_world_state.bomb_count,
-        bomb,
-    );
-    world_state_game_world_state.bomb_count += 1;
-
-    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_enemy();
-    run_frames_with_commands(&mut game, &[], ticks_of_one_cell);
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let collider_of_the_enemy_at_the_end = world_state_game_at_the_end
-        .enemies
-        .get(index_of_the_enemy)
-        .map_or_default(|enemy| enemy.collider);
-    let place_of_the_enemy = IVec2::new(
-        collider_of_the_enemy_at_the_end.x,
-        collider_of_the_enemy_at_the_end.y,
-    );
-
-    const EXPECTED_PLACE: IVec2 = IVec2::new(81 * METER / 100, 17 * METER / 100);
-    assert!(
-        place_of_the_enemy == EXPECTED_PLACE,
-        "the enemy whose next cell {CURRENT_BOMB_CELL} holds a lit bomb should stand on the center {EXPECTED_PLACE} of its own cell after the {ticks_of_one_cell} ticks of one cell, it stands on {place_of_the_enemy}"
-    );
-}
-
-#[test]
-fn scene_assert_that_an_enemy_follows_its_path_to_cell_3_tiles_far() {
+fn scene_given_enemy_holds_path_to_cell_3_tiles_far_when_enemy_walks_its_path_then_enemy_stands_on_center_of_cell_3_tiles_far()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -905,7 +1228,8 @@ fn scene_assert_that_an_enemy_follows_its_path_to_cell_3_tiles_far() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_an_enemy_picks_again_until_cell_it_walks_to_is_reachable() {
+fn scene_given_enemy_stands_in_corridor_when_enemy_picks_cell_to_walk_to_then_cell_lies_in_corridor_right_of_it()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1043,7 +1367,8 @@ fn scene_assert_that_an_enemy_picks_again_until_cell_it_walks_to_is_reachable() 
 }
 
 #[test]
-fn scene_assert_that_an_enemy_reaches_last_cell_of_its_path() {
+fn scene_given_enemy_in_level_without_destructible_walls_when_enemy_walks_its_path_then_enemy_reaches_last_cell_of_its_path()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1089,7 +1414,8 @@ fn scene_assert_that_an_enemy_reaches_last_cell_of_its_path() {
 }
 
 #[test]
-fn scene_assert_that_an_enemy_stands_still_on_last_cell_of_its_path() {
+fn scene_given_enemy_holds_path_of_2_cells_when_enemy_reaches_last_cell_of_its_path_then_velocity_of_enemy_is_zero()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1185,7 +1511,8 @@ fn scene_assert_that_an_enemy_stands_still_on_last_cell_of_its_path() {
 }
 
 #[test]
-fn scene_assert_that_an_enemy_stays_in_place_while_another_enemy_walks_over_it() {
+fn scene_given_two_enemies_on_one_cell_when_one_enemy_walks_over_the_other_then_standing_enemy_stays_in_place()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1296,7 +1623,8 @@ fn scene_assert_that_an_enemy_stays_in_place_while_another_enemy_walks_over_it()
 }
 
 #[test]
-fn scene_assert_that_an_enemy_stops_on_center_of_last_cell_of_its_path() {
+fn scene_given_enemy_holds_path_of_2_cells_when_enemy_walks_its_path_then_enemy_stands_on_center_of_last_cell_of_its_path()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1396,7 +1724,8 @@ fn scene_assert_that_an_enemy_stops_on_center_of_last_cell_of_its_path() {
 }
 
 #[test]
-fn scene_assert_that_an_enemy_that_cannot_reach_any_cell_does_not_move() {
+fn scene_given_enemy_closed_in_by_walls_when_enemy_tries_to_pick_cell_then_velocity_of_enemy_is_zero()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1488,7 +1817,7 @@ fn scene_assert_that_an_enemy_that_cannot_reach_any_cell_does_not_move() {
 }
 
 #[test]
-fn scene_assert_that_an_enemy_that_cannot_reach_any_cell_stays_idle() {
+fn scene_given_enemy_closed_in_by_walls_when_enemy_tries_to_pick_cell_then_enemy_stays_idle() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1580,7 +1909,8 @@ fn scene_assert_that_an_enemy_that_cannot_reach_any_cell_stays_idle() {
 }
 
 #[test]
-fn scene_assert_that_an_enemy_that_reached_a_reachable_cell_is_moving() {
+fn scene_given_enemy_has_reachable_cell_to_walk_to_when_enemy_reaches_last_cell_of_its_path_then_state_of_enemy_is_moving()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1640,7 +1970,8 @@ fn scene_assert_that_an_enemy_that_reached_a_reachable_cell_is_moving() {
 }
 
 #[test]
-fn scene_assert_that_an_enemy_that_starts_moving_holds_a_path_of_walkable_cells() {
+fn scene_given_level_without_destructible_walls_when_enemy_starts_moving_then_path_of_enemy_holds_no_pillar_cell()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1737,7 +2068,8 @@ fn scene_assert_that_an_enemy_that_starts_moving_holds_a_path_of_walkable_cells(
 }
 
 #[test]
-fn scene_assert_that_an_enemy_walks_over_another_enemy() {
+fn scene_given_two_enemies_on_one_cell_when_one_enemy_walks_over_the_other_then_walking_enemy_moves_on()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1849,7 +2181,8 @@ fn scene_assert_that_an_enemy_walks_over_another_enemy() {
 }
 
 #[test]
-fn scene_assert_that_bat_flies_toward_player() {
+fn scene_given_bat_in_far_corner_of_level_when_idle_time_of_bat_runs_out_then_path_of_bat_ends_on_cell_of_player()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -1935,7 +2268,7 @@ fn scene_assert_that_bat_flies_toward_player() {
 }
 
 #[test]
-fn scene_assert_that_blast_breaks_destructible_wall() {
+fn scene_given_destructible_wall_beside_bomb_when_bomb_explodes_then_wall_is_broken() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2024,71 +2357,69 @@ fn scene_assert_that_blast_breaks_destructible_wall() {
     );
 }
 
-#[test]
-fn scene_assert_that_blast_breaks_first_wall_on_each_arm() {
+/// Which of the two destructible walls on an arm of a blast stand after the explosion.
+struct WallsOnTheArmAfterTheBlast {
+    /// Whether the first wall of the arm, the one next to the bomb, stands.
+    first_wall_standing: bool,
+    /// Whether the wall behind the first wall stands.
+    wall_behind_standing: bool,
+}
+
+/// Puts the player on a free cell, two destructible walls on the arm to a side of that cell and
+/// lets the player drop a bomb there that explodes.
+///
+/// Returns which of the two walls stand after the explosion, or `None` outside the game scene.
+#[must_use]
+fn explode_a_bomb_with_two_destructible_walls_on_arm(
+    direction: DirectionKind,
+) -> Option<WallsOnTheArmAfterTheBlast> {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
+    const CURRENT_CELL_OF_THE_BOMB: IVec2 = IVec2::new(5, 5);
+    if !set_up_an_empty_level_with_the_player_in_cell(
+        &mut game,
+        game_settings,
+        CURRENT_CELL_OF_THE_BOMB,
+    ) {
+        return None;
     }
 
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
+    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut())?;
 
-    const CURRENT_CELL_OF_THE_BOMB: IVec2 = IVec2::new(5, 5);
-    world_state_game_world_state.player = create_player_in_cell(
-        CURRENT_CELL_OF_THE_BOMB,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
-    let mut distances_and_indices_of_the_walls =
-        [DISTANCES_OF_THE_WALLS_ON_EACH_ARM.map(|distance| (distance, 0_usize)); BLAST_ARM_COUNT];
-
-    let distances_of_the_walls = DISTANCES_OF_THE_WALLS_ON_EACH_ARM;
+    const DISTANCES_OF_THE_WALLS_ON_THE_ARM: [i32; 2] = [1, 2];
     assert!(
-        distances_of_the_walls
+        DISTANCES_OF_THE_WALLS_ON_THE_ARM
             .last()
             .is_some_and(|distance| *distance <= game_settings.blast_tiles),
-        "the walls behind the first walls stand within the reach of the blast"
+        "the wall behind the first wall stands within the reach of the blast"
     );
 
     let cell_of_the_dropped_bomb =
         calculate_cell_under_collider(world_state_game_world_state.player.collider, TILE_SIZE);
-    for (arm_index, walls_of_the_arm) in distances_and_indices_of_the_walls.iter_mut().enumerate() {
-        for (distance, index_of_the_wall) in walls_of_the_arm.iter_mut() {
-            let cell_of_the_wall =
-                calculate_cell_of_arm(cell_of_the_dropped_bomb, arm_index, *distance);
-            let wall = Wall::new(cell_of_the_wall, true);
-            *index_of_the_wall = world_state_game_world_state
-                .level_grid
-                .wall_destructible_count;
-            write_at(
-                &mut world_state_game_world_state.level_grid.walls_destructible,
-                world_state_game_world_state
-                    .level_grid
-                    .wall_destructible_count,
-                wall,
-            );
+    let mut indices_of_the_walls = [0_usize; DISTANCES_OF_THE_WALLS_ON_THE_ARM.len()];
+    for (distance, index_of_the_wall) in DISTANCES_OF_THE_WALLS_ON_THE_ARM
+        .iter()
+        .zip(indices_of_the_walls.iter_mut())
+    {
+        let cell_of_the_wall = calculate_cell_of_arm(
+            cell_of_the_dropped_bomb,
+            direction.read_arm_index(),
+            *distance,
+        );
+        let wall = Wall::new(cell_of_the_wall, true);
+        *index_of_the_wall = world_state_game_world_state
+            .level_grid
+            .wall_destructible_count;
+        write_at(
+            &mut world_state_game_world_state.level_grid.walls_destructible,
             world_state_game_world_state
                 .level_grid
-                .wall_destructible_count += 1;
-        }
+                .wall_destructible_count,
+            wall,
+        );
+        world_state_game_world_state
+            .level_grid
+            .wall_destructible_count += 1;
     }
 
     const CURRENT_TICKS_DROPPING_THE_BOMB: usize = 1;
@@ -2107,149 +2438,108 @@ fn scene_assert_that_blast_breaks_first_wall_on_each_arm() {
         world_state_game_at_the_end.is_some(),
         "the world of the test is in the game scene after the last step"
     );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
+    let world_state_game_at_the_end = world_state_game_at_the_end?;
+
+    let [first_wall_standing, wall_behind_standing] =
+        indices_of_the_walls.map(|index_of_the_wall| {
+            world_state_game_at_the_end
+                .level_grid
+                .walls_destructible
+                .get(index_of_the_wall)
+                .is_some_and(|wall| wall.standing)
+        });
+
+    Some(WallsOnTheArmAfterTheBlast {
+        first_wall_standing,
+        wall_behind_standing,
+    })
+}
+
+/// Lets a bomb explode with two destructible walls on its arm to a side and asserts that the
+/// first wall of that arm is broken.
+fn assert_that_blast_breaks_first_wall_on_arm(direction: DirectionKind) {
+    let Some(walls_on_the_arm) = explode_a_bomb_with_two_destructible_walls_on_arm(direction)
+    else {
         return;
     };
 
-    let mut standing_first_walls = 0;
-    for walls_of_the_arm in distances_and_indices_of_the_walls {
-        if walls_of_the_arm
-            .first()
-            .and_then(|(_, index_of_the_wall)| {
-                world_state_game_at_the_end
-                    .level_grid
-                    .walls_destructible
-                    .get(*index_of_the_wall)
-                    .map(|wall| &wall.standing)
-            })
-            .copied()
-            .unwrap_or_default()
-        {
-            standing_first_walls += 1;
-        }
-    }
-
-    const EXPECTED_STANDING_FIRST_WALLS: i32 = 0;
+    const EXPECTED_FIRST_WALL_STANDING: bool = false;
     assert!(
-        standing_first_walls == EXPECTED_STANDING_FIRST_WALLS,
-        "the first walls on the arms of the blast that stand after the explosion should be {EXPECTED_STANDING_FIRST_WALLS}, they are {standing_first_walls}"
+        walls_on_the_arm.first_wall_standing == EXPECTED_FIRST_WALL_STANDING,
+        "that the first wall on the arm of the blast {} the bomb stands after the explosion should be {EXPECTED_FIRST_WALL_STANDING}, it is {}",
+        direction.name(),
+        walls_on_the_arm.first_wall_standing
+    );
+}
+
+/// Lets a bomb explode with two destructible walls on its arm to a side and asserts that the
+/// wall behind the first wall of that arm still stands.
+fn assert_that_blast_leaves_wall_behind_first_wall_on_arm_standing(direction: DirectionKind) {
+    let Some(walls_on_the_arm) = explode_a_bomb_with_two_destructible_walls_on_arm(direction)
+    else {
+        return;
+    };
+
+    const EXPECTED_WALL_BEHIND_STANDING: bool = true;
+    assert!(
+        walls_on_the_arm.wall_behind_standing == EXPECTED_WALL_BEHIND_STANDING,
+        "that the wall behind the first wall on the arm of the blast {} the bomb stands after the explosion should be {EXPECTED_WALL_BEHIND_STANDING}, it is {}",
+        direction.name(),
+        walls_on_the_arm.wall_behind_standing
     );
 }
 
 #[test]
-fn scene_assert_that_blast_does_not_break_wall_behind_first_wall() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
-    }
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
-    const CURRENT_CELL_OF_THE_BOMB: IVec2 = IVec2::new(5, 5);
-    world_state_game_world_state.player = create_player_in_cell(
-        CURRENT_CELL_OF_THE_BOMB,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
-    let mut distances_and_indices_of_the_walls =
-        [DISTANCES_OF_THE_WALLS_ON_EACH_ARM.map(|distance| (distance, 0_usize)); BLAST_ARM_COUNT];
-
-    let distances_of_the_walls = DISTANCES_OF_THE_WALLS_ON_EACH_ARM;
-    assert!(
-        distances_of_the_walls
-            .last()
-            .is_some_and(|distance| *distance <= game_settings.blast_tiles),
-        "the walls behind the first walls stand within the reach of the blast"
-    );
-
-    let cell_of_the_dropped_bomb =
-        calculate_cell_under_collider(world_state_game_world_state.player.collider, TILE_SIZE);
-    for (arm_index, walls_of_the_arm) in distances_and_indices_of_the_walls.iter_mut().enumerate() {
-        for (distance, index_of_the_wall) in walls_of_the_arm.iter_mut() {
-            let cell_of_the_wall =
-                calculate_cell_of_arm(cell_of_the_dropped_bomb, arm_index, *distance);
-            let wall = Wall::new(cell_of_the_wall, true);
-            *index_of_the_wall = world_state_game_world_state
-                .level_grid
-                .wall_destructible_count;
-            write_at(
-                &mut world_state_game_world_state.level_grid.walls_destructible,
-                world_state_game_world_state
-                    .level_grid
-                    .wall_destructible_count,
-                wall,
-            );
-            world_state_game_world_state
-                .level_grid
-                .wall_destructible_count += 1;
-        }
-    }
-
-    const CURRENT_TICKS_DROPPING_THE_BOMB: usize = 1;
-    run_frames_with_commands(
-        &mut game,
-        &[InputCommand::KeyDropBomb],
-        CURRENT_TICKS_DROPPING_THE_BOMB,
-    );
-    let ticks_until_the_explosion = usize::try_from(game_settings.bomb_fuse_ticks)
-        .unwrap_or_default()
-        - CURRENT_TICKS_DROPPING_THE_BOMB;
-    run_frames_with_commands(&mut game, &[], ticks_until_the_explosion);
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let mut standing_walls_behind = 0;
-    for walls_of_the_arm in distances_and_indices_of_the_walls {
-        if walls_of_the_arm
-            .get(1)
-            .and_then(|(_, index_of_the_wall)| {
-                world_state_game_at_the_end
-                    .level_grid
-                    .walls_destructible
-                    .get(*index_of_the_wall)
-                    .map(|wall| &wall.standing)
-            })
-            .copied()
-            .unwrap_or_default()
-        {
-            standing_walls_behind += 1;
-        }
-    }
-
-    const EXPECTED_STANDING_WALLS_BEHIND: usize = BLAST_ARM_COUNT;
-    assert!(
-        standing_walls_behind == EXPECTED_STANDING_WALLS_BEHIND,
-        "the walls behind the first walls on the arms of the blast that stand after the explosion should be {EXPECTED_STANDING_WALLS_BEHIND}, they are {standing_walls_behind}"
-    );
+fn scene_given_two_destructible_walls_on_arm_above_bomb_when_bomb_explodes_then_first_wall_is_broken()
+ {
+    assert_that_blast_breaks_first_wall_on_arm(DirectionKind::Up);
 }
 
 #[test]
-fn scene_assert_that_blast_in_open_field_throws_particles_from_all_9_cells_of_its_cross() {
+fn scene_given_two_destructible_walls_on_arm_below_bomb_when_bomb_explodes_then_first_wall_is_broken()
+ {
+    assert_that_blast_breaks_first_wall_on_arm(DirectionKind::Down);
+}
+
+#[test]
+fn scene_given_two_destructible_walls_on_arm_left_of_bomb_when_bomb_explodes_then_first_wall_is_broken()
+ {
+    assert_that_blast_breaks_first_wall_on_arm(DirectionKind::Left);
+}
+
+#[test]
+fn scene_given_two_destructible_walls_on_arm_right_of_bomb_when_bomb_explodes_then_first_wall_is_broken()
+ {
+    assert_that_blast_breaks_first_wall_on_arm(DirectionKind::Right);
+}
+
+#[test]
+fn scene_given_two_destructible_walls_on_arm_above_bomb_when_bomb_explodes_then_wall_behind_first_wall_stands()
+ {
+    assert_that_blast_leaves_wall_behind_first_wall_on_arm_standing(DirectionKind::Up);
+}
+
+#[test]
+fn scene_given_two_destructible_walls_on_arm_below_bomb_when_bomb_explodes_then_wall_behind_first_wall_stands()
+ {
+    assert_that_blast_leaves_wall_behind_first_wall_on_arm_standing(DirectionKind::Down);
+}
+
+#[test]
+fn scene_given_two_destructible_walls_on_arm_left_of_bomb_when_bomb_explodes_then_wall_behind_first_wall_stands()
+ {
+    assert_that_blast_leaves_wall_behind_first_wall_on_arm_standing(DirectionKind::Left);
+}
+
+#[test]
+fn scene_given_two_destructible_walls_on_arm_right_of_bomb_when_bomb_explodes_then_wall_behind_first_wall_stands()
+ {
+    assert_that_blast_leaves_wall_behind_first_wall_on_arm_standing(DirectionKind::Right);
+}
+
+#[test]
+fn scene_given_bomb_in_open_field_when_bomb_explodes_then_world_holds_27_particles_3_for_each_of_9_cells_of_cross()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2307,7 +2597,7 @@ fn scene_assert_that_blast_in_open_field_throws_particles_from_all_9_cells_of_it
 }
 
 #[test]
-fn scene_assert_that_blast_leaves_solid_wall_standing() {
+fn scene_given_solid_wall_beside_bomb_when_bomb_explodes_then_solid_wall_stands() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2396,7 +2686,8 @@ fn scene_assert_that_blast_leaves_solid_wall_standing() {
 }
 
 #[test]
-fn scene_assert_that_blast_throws_particles_from_every_cell_of_its_cross() {
+fn scene_given_bomb_on_start_cell_when_bomb_explodes_then_world_holds_15_particles_3_for_each_of_5_cells_of_cross()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2483,7 +2774,8 @@ fn put_an_idle_slime_in_cell_of_the_test(
 }
 
 #[test]
-fn scene_assert_that_bomb_does_not_kill_player_who_walked_out_of_blast() {
+fn scene_given_player_stands_outside_blast_of_its_lit_bomb_when_bomb_explodes_then_player_stays_on_its_place()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2556,7 +2848,8 @@ fn scene_assert_that_bomb_does_not_kill_player_who_walked_out_of_blast() {
 }
 
 #[test]
-fn scene_assert_that_bomb_ends_both_enemies_in_its_blast() {
+fn scene_given_two_enemies_in_blast_and_one_outside_when_bomb_explodes_then_both_enemies_in_blast_die()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2641,7 +2934,8 @@ fn scene_assert_that_bomb_ends_both_enemies_in_its_blast() {
 }
 
 #[test]
-fn scene_assert_that_bomb_ends_only_2_enemies_in_its_blast() {
+fn scene_given_two_enemies_in_blast_and_one_outside_when_bomb_explodes_then_enemies_alive_of_world_are_1()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2712,7 +3006,7 @@ fn scene_assert_that_bomb_ends_only_2_enemies_in_its_blast() {
 }
 
 #[test]
-fn scene_assert_that_bomb_kills_enemy_in_its_blast() {
+fn scene_given_enemy_in_blast_of_bomb_when_bomb_explodes_then_enemy_dies() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2785,7 +3079,8 @@ fn scene_assert_that_bomb_kills_enemy_in_its_blast() {
 }
 
 #[test]
-fn scene_assert_that_bomb_limit_of_a_player_stays_on_next_level() {
+fn scene_given_player_with_bomb_limit_3_stands_on_door_when_player_chooses_next_level_then_bomb_limit_of_player_stays_3()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2854,7 +3149,8 @@ fn scene_assert_that_bomb_limit_of_a_player_stays_on_next_level() {
 }
 
 #[test]
-fn scene_assert_that_bomb_limit_of_a_player_stops_at_8() {
+fn scene_given_player_with_bomb_limit_8_when_player_walks_onto_bomb_pickup_then_bomb_limit_of_player_stays_8()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -2936,7 +3232,7 @@ fn scene_assert_that_bomb_limit_of_a_player_stops_at_8() {
 }
 
 #[test]
-fn scene_assert_that_bomb_lowers_enemies_alive_of_world_when_it_kills_an_enemy() {
+fn scene_given_one_enemy_in_blast_of_bomb_when_bomb_explodes_then_enemies_alive_of_world_are_0() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3005,7 +3301,7 @@ fn scene_assert_that_bomb_lowers_enemies_alive_of_world_when_it_kills_an_enemy()
 }
 
 #[test]
-fn scene_assert_that_bomb_lowers_enemies_left_when_it_kills_last_enemy() {
+fn scene_given_last_enemy_in_blast_of_bomb_when_bomb_explodes_then_enemies_left_of_game_are_0() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3070,7 +3366,7 @@ fn scene_assert_that_bomb_lowers_enemies_left_when_it_kills_last_enemy() {
 }
 
 #[test]
-fn scene_assert_that_bomb_pickup_is_gone_after_player_takes_it() {
+fn scene_given_bomb_pickup_next_to_player_when_player_walks_onto_it_then_world_holds_no_pickup() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3172,7 +3468,7 @@ fn scene_assert_that_bomb_pickup_is_gone_after_player_takes_it() {
 }
 
 #[test]
-fn scene_assert_that_bomb_spares_enemy_outside_its_blast() {
+fn scene_given_enemy_one_cell_past_end_of_blast_when_bomb_explodes_then_enemy_stays_alive() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3248,7 +3544,7 @@ fn scene_assert_that_bomb_spares_enemy_outside_its_blast() {
 }
 
 #[test]
-fn scene_assert_that_bomb_that_kills_last_enemy_does_not_request_quit() {
+fn scene_given_last_enemy_in_blast_of_bomb_when_bomb_explodes_then_quit_is_not_requested() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3323,7 +3619,8 @@ fn is_point_in_rect_float(point: Vec2, rect: FRect) -> bool {
 }
 
 #[test]
-fn scene_assert_that_camera_follows_player_when_level_does_not_fit_screen() {
+fn scene_given_level_does_not_fit_screen_when_player_walks_5_tiles_down_then_player_stands_in_view_of_camera()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3407,7 +3704,7 @@ fn scene_assert_that_camera_follows_player_when_level_does_not_fit_screen() {
 }
 
 #[test]
-fn scene_assert_that_camera_moves_down_with_player_who_walks_down() {
+fn scene_given_camera_follows_player_when_player_walks_5_tiles_down_then_camera_moves_down() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3468,7 +3765,8 @@ fn scene_assert_that_camera_moves_down_with_player_who_walks_down() {
 }
 
 #[test]
-fn scene_assert_that_camera_that_follows_player_keeps_its_zoom_while_debug_view_zooms() {
+fn scene_given_debug_interface_is_shown_when_wheel_zooms_debug_view_then_camera_that_follows_player_keeps_start_zoom()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -3511,7 +3809,7 @@ fn scene_assert_that_camera_that_follows_player_keeps_its_zoom_while_debug_view_
 }
 
 #[test]
-fn scene_assert_that_continue_in_quit_question_closes_quit_question() {
+fn scene_given_quit_question_is_shown_when_player_chooses_continue_then_quit_question_closes() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -3591,7 +3889,8 @@ fn scene_assert_that_continue_in_quit_question_closes_quit_question() {
 }
 
 #[test]
-fn scene_assert_that_continue_in_quit_question_lets_world_move_again() {
+fn scene_given_game_runs_again_after_continue_in_quit_question_when_player_walks_right_then_player_moves_one_step_right()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -3677,7 +3976,7 @@ fn scene_assert_that_continue_in_quit_question_lets_world_move_again() {
 }
 
 #[test]
-fn scene_assert_that_continue_in_quit_question_unpauses_world() {
+fn scene_given_quit_question_is_shown_when_player_chooses_continue_then_world_is_not_paused() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -3756,66 +4055,31 @@ fn scene_assert_that_continue_in_quit_question_unpauses_world() {
     );
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the test follows the Odin test step by step"
-)]
-fn scene_assert_that_death_sounds_of_a_necromancer_and_a_slime_play_together_when_one_blast_kills_both()
- {
+/// Puts a slime and a necromancer in the blast of a bomb the player drops and walks away from,
+/// lets the bomb explode, and asserts that the death sound of a kind is to play.
+fn assert_that_death_sound_is_to_play_after_one_blast_kills_a_slime_and_a_necromancer(
+    sound_kind: SoundKind,
+) {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
-    setup_game(
-        &mut game,
-        game_settings,
-        Camera2D::new(IVec2::new(0, 0), CAMERA_ZOOM_AT_THE_START),
-    );
-    let level_set_up = try_set_up_a_new_game(
-        &mut game.current_scene,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.enemies_per_level,
-        game_settings.enemy_hits_to_die,
-        game_settings.enemy_max_speed_meters_per_second,
-        game_settings.enemy_size,
-        game_settings.level_at_the_start,
-        game_settings.lives_at_the_start,
-        game_settings.necromancer_spawn_ticks,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-        game_settings.seed,
-        game_settings.level_at_the_start,
-        false,
-    );
-    assert!(level_set_up, "the level of a new game is set up");
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
     const CURRENT_PLAYER_COLUMN: i32 = 1;
     const CURRENT_ROW: i32 = 1;
-    world_state_game_world_state.player = create_player_in_cell(
+    if !set_up_an_empty_level_with_the_player_in_cell(
+        &mut game,
+        game_settings,
         IVec2::new(CURRENT_PLAYER_COLUMN, CURRENT_ROW),
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or(0);
+    ) {
+        return;
+    }
+
     let ticks_of_the_test = game_settings.bomb_fuse_ticks;
     game.settings.enemy_idle_ticks = ticks_of_the_test + 1;
+
+    let Some(world_state_game_world_state) =
+        read_world_state_of_game_mut(game.current_scene.as_mut())
+    else {
+        return;
+    };
 
     let cell_of_the_bomb =
         calculate_cell_under_collider(world_state_game_world_state.player.collider, TILE_SIZE);
@@ -3877,22 +4141,34 @@ fn scene_assert_that_death_sounds_of_a_necromancer_and_a_slime_play_together_whe
         "the one blast of the test kills the slime and the necromancer"
     );
 
-    const EXPECTED_DEATH_SOUNDS: [SoundKind; 2] =
-        [SoundKind::EnemyDeath, SoundKind::NecromancerDeath];
+    let sound_to_play = is_sound_to_play(&game.sounds, sound_kind);
+
+    const EXPECTED_SOUND_TO_PLAY: bool = true;
     assert!(
-        EXPECTED_DEATH_SOUNDS
-            .iter()
-            .all(|sound_kind| is_sound_to_play(&game.sounds, *sound_kind)),
-        "the sounds to play after one blast killed a slime and a necromancer should hold {EXPECTED_DEATH_SOUNDS:?}, they are {:?}",
-        game.sounds
-            .iter()
-            .map(|sound| sound.to_play)
-            .collect::<Vec<bool>>()
+        sound_to_play == EXPECTED_SOUND_TO_PLAY,
+        "that the sound {sound_kind:?} is to play after one blast killed a slime and a necromancer should be {EXPECTED_SOUND_TO_PLAY}, it is {sound_to_play}"
     );
 }
 
 #[test]
-fn scene_assert_that_door_of_next_level_is_hidden_at_its_start() {
+fn scene_given_slime_and_necromancer_in_one_blast_when_bomb_explodes_then_enemy_death_sound_is_to_play()
+ {
+    assert_that_death_sound_is_to_play_after_one_blast_kills_a_slime_and_a_necromancer(
+        SoundKind::EnemyDeath,
+    );
+}
+
+#[test]
+fn scene_given_slime_and_necromancer_in_one_blast_when_bomb_explodes_then_necromancer_death_sound_is_to_play()
+ {
+    assert_that_death_sound_is_to_play_after_one_blast_kills_a_slime_and_a_necromancer(
+        SoundKind::NecromancerDeath,
+    );
+}
+
+#[test]
+fn scene_given_player_stands_on_visible_door_when_player_chooses_next_level_then_door_of_next_level_is_hidden()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -3979,7 +4255,7 @@ fn scene_assert_that_door_of_next_level_is_hidden_at_its_start() {
 }
 
 #[test]
-fn scene_assert_that_door_shows_after_last_enemy_died() {
+fn scene_given_last_enemy_in_blast_of_bomb_when_bomb_explodes_then_door_is_visible() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -4084,7 +4360,8 @@ fn scene_assert_that_door_shows_after_last_enemy_died() {
 }
 
 #[test]
-fn scene_assert_that_enemies_left_after_blast_count_only_enemy_outside_it() {
+fn scene_given_one_enemy_in_blast_and_one_outside_when_bomb_explodes_then_enemies_left_of_game_are_1()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -4195,7 +4472,8 @@ fn scene_assert_that_enemies_left_after_blast_count_only_enemy_outside_it() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_enemy_keeps_its_path_step_through_a_pause() {
+fn scene_given_enemy_is_midway_on_its_path_after_a_pause_when_enemy_walks_on_then_path_step_of_enemy_is_as_without_a_pause()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -4351,7 +4629,8 @@ fn scene_assert_that_enemy_keeps_its_path_step_through_a_pause() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_enemy_killed_by_blast_takes_no_life() {
+fn scene_given_enemy_touches_player_outside_blast_when_blast_kills_enemy_then_lives_of_player_stay_the_same()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -4487,7 +4766,8 @@ fn scene_assert_that_enemy_killed_by_blast_takes_no_life() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_enemy_moves_again_after_pause() {
+fn scene_given_enemy_is_midway_on_its_path_after_a_pause_when_enemy_walks_on_then_collider_of_enemy_is_as_without_a_pause()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -4653,7 +4933,8 @@ fn scene_assert_that_enemy_moves_again_after_pause() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_enemy_stands_still_while_lose_screen_shows() {
+fn scene_given_lose_screen_shows_while_enemy_holds_a_path_when_a_second_of_steps_runs_then_collider_of_enemy_stays_the_same()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -4791,7 +5072,8 @@ fn scene_assert_that_enemy_stands_still_while_lose_screen_shows() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_enemy_stands_still_while_paused() {
+fn scene_given_game_is_paused_with_enemy_midway_on_its_path_when_a_second_of_paused_ticks_runs_then_collider_of_enemy_stays_the_same()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -4946,7 +5228,8 @@ fn scene_assert_that_enemy_stands_still_while_paused() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_enemy_walks_at_same_velocity_after_a_pause() {
+fn scene_given_enemy_is_midway_on_its_path_after_a_pause_when_enemy_walks_on_then_velocity_of_enemy_is_as_without_a_pause()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -5098,7 +5381,8 @@ fn scene_assert_that_enemy_walks_at_same_velocity_after_a_pause() {
 }
 
 #[test]
-fn scene_assert_that_explosion_is_gone_when_its_time_runs_out() {
+fn scene_given_there_is_a_bomb_explosion_when_time_of_explosion_runs_out_then_world_holds_no_explosion()
+ {
     let game_settings = SETTINGS_AT_START;
     let ticks_from_the_drop =
         usize::try_from(game_settings.bomb_fuse_ticks + game_settings.explosion_ticks).unwrap_or(0);
@@ -5172,7 +5456,7 @@ fn scene_assert_that_explosion_is_gone_when_its_time_runs_out() {
 }
 
 #[test]
-fn scene_assert_that_explosion_sets_shake_of_game_info() {
+fn scene_given_enemy_at_end_of_blast_of_bomb_when_bomb_explodes_then_shake_of_game_state_is_2868() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -5273,7 +5557,8 @@ fn scene_assert_that_explosion_sets_shake_of_game_info() {
 }
 
 #[test]
-fn scene_assert_that_explosion_shows_until_its_time_runs_out() {
+fn scene_given_there_is_a_bomb_explosion_when_time_runs_to_one_step_before_end_of_explosion_then_world_holds_1_explosion()
+ {
     let game_settings = SETTINGS_AT_START;
     let ticks_from_the_drop =
         usize::try_from(game_settings.bomb_fuse_ticks + game_settings.explosion_ticks).unwrap_or(0)
@@ -5348,7 +5633,7 @@ fn scene_assert_that_explosion_shows_until_its_time_runs_out() {
 }
 
 #[test]
-fn scene_assert_that_explosion_stands_on_cell_of_bomb() {
+fn scene_given_bomb_on_cell_1_1_when_bomb_explodes_then_explosion_stands_on_cell_of_bomb() {
     let game_settings = SETTINGS_AT_START;
     let ticks_from_the_drop =
         usize::try_from(game_settings.bomb_fuse_ticks + game_settings.explosion_ticks).unwrap_or(0)
@@ -5432,7 +5717,32 @@ fn scene_assert_that_explosion_stands_on_cell_of_bomb() {
 }
 
 #[test]
-fn scene_assert_that_f12_hides_debug_interface_in_scene_game() {
+fn scene_given_game_scene_without_debug_interface_when_f12_is_pressed_then_debug_interface_is_shown()
+ {
+    let game_settings = SETTINGS_AT_START;
+    let mut game = GameInfo::default();
+    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
+        return;
+    }
+    assert!(
+        !game.debug_enabled,
+        "the debug interface of the GAME scene is hidden before F12"
+    );
+
+    const CURRENT_F12_PRESSED: bool = true;
+    run_a_frame_with_debug_interface(&mut game, CURRENT_F12_PRESSED, 0, IVec2::new(0, 0));
+
+    const EXPECTED_THE_INTERFACE_IS_SHOWN: bool = true;
+    assert_eq!(
+        game.debug_enabled, EXPECTED_THE_INTERFACE_IS_SHOWN,
+        "that F12 shows the debug interface in the GAME scene should be {EXPECTED_THE_INTERFACE_IS_SHOWN}, it is {}",
+        game.debug_enabled
+    );
+}
+
+#[test]
+fn scene_given_debug_interface_is_shown_in_game_scene_when_f12_is_pressed_then_debug_interface_is_hidden()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -5488,7 +5798,8 @@ fn scene_assert_that_f12_hides_debug_interface_in_scene_game() {
 }
 
 #[test]
-fn scene_assert_that_footstep_sound_plays_when_player_takes_a_step() {
+fn scene_given_player_stands_on_cell_1_1_when_player_starts_a_step_right_then_footstep_sound_is_to_play()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -5571,7 +5882,7 @@ fn scene_assert_that_footstep_sound_plays_when_player_takes_a_step() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_game_is_not_lost_when_an_enemy_takes_one_of_several_lives() {
+fn scene_given_player_with_3_lives_when_enemy_walks_into_player_then_level_outcome_is_none() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -5689,7 +6000,7 @@ fn scene_assert_that_game_is_not_lost_when_an_enemy_takes_one_of_several_lives()
 }
 
 #[test]
-fn scene_assert_that_game_is_not_lost_when_blast_takes_one_of_several_lives() {
+fn scene_given_player_with_3_lives_in_blast_when_bomb_explodes_then_level_outcome_is_none() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -5774,7 +6085,8 @@ fn scene_assert_that_game_is_not_lost_when_blast_takes_one_of_several_lives() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_game_stays_lost_while_lose_screen_shows() {
+fn scene_given_lose_screen_shows_while_enemy_holds_a_path_when_a_second_of_steps_runs_then_level_outcome_stays_lost()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -5899,7 +6211,8 @@ fn scene_assert_that_game_stays_lost_while_lose_screen_shows() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_level_time_stands_still_while_lose_screen_shows() {
+fn scene_given_lose_screen_shows_while_enemy_holds_a_path_when_a_second_of_steps_runs_then_ticks_of_level_stay_100()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6024,7 +6337,8 @@ fn scene_assert_that_level_time_stands_still_while_lose_screen_shows() {
 }
 
 #[test]
-fn scene_assert_that_levels_1_and_2_of_one_game_seed_have_different_destructible_walls() {
+fn scene_given_one_game_seed_when_levels_1_and_2_are_set_up_then_destructible_walls_of_the_levels_differ()
+ {
     let mut game_settings_of_level_1 = SETTINGS_AT_START;
     game_settings_of_level_1.level_at_the_start = 1;
     let mut game_of_level_1 = GameInfo::default();
@@ -6124,7 +6438,7 @@ fn scene_assert_that_levels_1_and_2_of_one_game_seed_have_different_destructible
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_life_pickup_is_gone_after_player_takes_it() {
+fn scene_given_life_pickup_next_to_player_when_player_walks_onto_it_then_world_holds_no_pickup() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6244,7 +6558,8 @@ fn scene_assert_that_life_pickup_is_gone_after_player_takes_it() {
 }
 
 #[test]
-fn scene_assert_that_lives_left_stay_on_next_level() {
+fn scene_given_player_with_2_lives_stands_on_door_when_player_chooses_next_level_then_lives_left_stay_2()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6327,7 +6642,8 @@ fn scene_assert_that_lives_left_stay_on_next_level() {
 }
 
 #[test]
-fn scene_assert_that_lives_of_a_player_stay_on_next_level() {
+fn scene_given_player_with_2_lives_stands_on_door_when_player_chooses_next_level_then_lives_of_player_stay_2()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6414,7 +6730,8 @@ fn scene_assert_that_lives_of_a_player_stay_on_next_level() {
 }
 
 #[test]
-fn scene_assert_that_lives_of_a_player_stop_at_4() {
+fn scene_given_player_with_4_lives_when_player_walks_onto_life_pickup_then_lives_of_player_stay_4()
+{
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6508,61 +6825,31 @@ fn scene_assert_that_lives_of_a_player_stop_at_4() {
     );
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the test follows the Odin test step by step"
-)]
-fn scene_assert_that_necromancer_summons_bat_after_its_interval() {
+/// The enemies of the world after the interval of a necromancer that walls close in.
+struct EnemiesAfterTheIntervalOfTheNecromancer {
+    /// How many enemies the world holds.
+    enemy_count: usize,
+    /// The kind of the second enemy of the world, the one the necromancer summoned.
+    kind_of_the_summoned_enemy: EnemyKind,
+}
+
+/// Puts a necromancer between four destructible walls and runs the ticks of its interval.
+///
+/// Returns the enemies of the world after the interval, or `None` outside the game scene.
+#[must_use]
+fn run_the_interval_of_a_necromancer_closed_in_by_walls()
+-> Option<EnemiesAfterTheIntervalOfTheNecromancer> {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
-    setup_game(
+    if !set_up_an_empty_level_with_the_player_in_cell(
         &mut game,
         game_settings,
-        Camera2D::new(IVec2::new(0, 0), CAMERA_ZOOM_AT_THE_START),
-    );
-    let level_set_up = try_set_up_a_new_game(
-        &mut game.current_scene,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.enemies_per_level,
-        game_settings.enemy_hits_to_die,
-        game_settings.enemy_max_speed_meters_per_second,
-        game_settings.enemy_size,
-        game_settings.level_at_the_start,
-        game_settings.lives_at_the_start,
-        game_settings.necromancer_spawn_ticks,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-        game_settings.seed,
-        game_settings.level_at_the_start,
-        false,
-    );
-    assert!(level_set_up, "the level of a new game is set up");
-
-    let world_state_game_at_the_start = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_at_the_start.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_at_the_start) = world_state_game_at_the_start else {
-        return;
-    };
-
-    world_state_game_at_the_start.player = create_player_in_cell(
         START_CELL_OF_THE_PLAYER,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_at_the_start.level_grid.wall_solid_count = 0;
-    world_state_game_at_the_start
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_at_the_start.enemy_count = 0;
-    world_state_game_at_the_start.level_grid.pickup_count = 0;
-    world_state_game_at_the_start.enemies_alive =
-        i32::try_from(world_state_game_at_the_start.enemy_count).unwrap_or(0);
+    ) {
+        return None;
+    }
+
+    let world_state_game_at_the_start = read_world_state_of_game_mut(game.current_scene.as_mut())?;
 
     const CURRENT_CELL_OF_THE_NECROMANCER: IVec2 = IVec2::new(7, 5);
     write_at(
@@ -6607,31 +6894,57 @@ fn scene_assert_that_necromancer_summons_bat_after_its_interval() {
         world_state_game_at_the_end.is_some(),
         "the world of the test is in the game scene after the last step"
     );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
+    let world_state_game_at_the_end = world_state_game_at_the_end?;
+
+    Some(EnemiesAfterTheIntervalOfTheNecromancer {
+        enemy_count: world_state_game_at_the_end.enemy_count,
+        kind_of_the_summoned_enemy: world_state_game_at_the_end
+            .enemies
+            .get(1)
+            .map_or_default(|enemy| enemy.kind),
+    })
+}
+
+#[test]
+fn scene_given_necromancer_closed_in_by_walls_when_its_interval_runs_out_then_world_holds_2_enemies()
+ {
+    let Some(enemies) = run_the_interval_of_a_necromancer_closed_in_by_walls() else {
         return;
     };
 
     const EXPECTED_ENEMY_COUNT: usize = 2;
     assert!(
-        world_state_game_at_the_end.enemy_count == EXPECTED_ENEMY_COUNT,
-        "the world holds {EXPECTED_ENEMY_COUNT} enemies after the interval of the necromancer, it holds {}",
-        world_state_game_at_the_end.enemy_count
-    );
-
-    let kind_of_the_summoned_enemy = world_state_game_at_the_end
-        .enemies
-        .get(1)
-        .map_or_default(|enemy| enemy.kind);
-
-    const EXPECTED_KIND: EnemyKind = EnemyKind::Bat;
-    assert!(
-        kind_of_the_summoned_enemy == EXPECTED_KIND,
-        "the enemy a necromancer summons after its interval should be a {EXPECTED_KIND:?}, it is a {kind_of_the_summoned_enemy:?}"
+        enemies.enemy_count == EXPECTED_ENEMY_COUNT,
+        "the enemies of the world after the interval of the necromancer should be {EXPECTED_ENEMY_COUNT}, they are {}",
+        enemies.enemy_count
     );
 }
 
 #[test]
-fn scene_assert_that_next_level_allows_one_bomb_at_a_time() {
+fn scene_given_necromancer_closed_in_by_walls_when_its_interval_runs_out_then_summoned_enemy_is_a_bat()
+ {
+    let Some(enemies) = run_the_interval_of_a_necromancer_closed_in_by_walls() else {
+        return;
+    };
+
+    const CURRENT_ENEMY_COUNT_WITH_THE_SUMMONED_ENEMY: usize = 2;
+    assert!(
+        enemies.enemy_count == CURRENT_ENEMY_COUNT_WITH_THE_SUMMONED_ENEMY,
+        "the world holds {CURRENT_ENEMY_COUNT_WITH_THE_SUMMONED_ENEMY} enemies after the interval of the necromancer, it holds {}",
+        enemies.enemy_count
+    );
+
+    const EXPECTED_KIND: EnemyKind = EnemyKind::Bat;
+    assert!(
+        enemies.kind_of_the_summoned_enemy == EXPECTED_KIND,
+        "the enemy a necromancer summons after its interval should be a {EXPECTED_KIND:?}, it is a {:?}",
+        enemies.kind_of_the_summoned_enemy
+    );
+}
+
+#[test]
+fn scene_given_player_stands_on_its_lit_bomb_on_next_level_when_player_drops_a_second_bomb_one_cell_away_then_world_holds_1_lit_bomb()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6731,7 +7044,8 @@ fn scene_assert_that_next_level_allows_one_bomb_at_a_time() {
 }
 
 #[test]
-fn scene_assert_that_next_level_has_two_enemies() {
+fn scene_given_player_stands_on_door_of_level_1_when_player_chooses_next_level_then_world_holds_2_enemies()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6817,7 +7131,8 @@ fn scene_assert_that_next_level_has_two_enemies() {
 }
 
 #[test]
-fn scene_assert_that_next_level_starts_not_won() {
+fn scene_given_player_stands_on_door_of_level_1_when_player_chooses_next_level_then_level_outcome_is_none()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6899,7 +7214,8 @@ fn scene_assert_that_next_level_starts_not_won() {
 }
 
 #[test]
-fn scene_assert_that_next_level_starts_without_bombs() {
+fn scene_given_player_stands_on_door_of_level_1_when_player_chooses_next_level_then_world_holds_no_bomb()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -6989,7 +7305,8 @@ fn scene_assert_that_next_level_starts_without_bombs() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_no_corner_enemy_spawns_within_19_tiles_of_player() {
+fn scene_given_player_stands_on_door_of_level_39_when_player_chooses_next_level_then_no_corner_enemy_stands_within_19_tiles_of_player()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -7112,7 +7429,7 @@ fn scene_assert_that_no_corner_enemy_spawns_within_19_tiles_of_player() {
 }
 
 #[test]
-fn scene_assert_that_p_key_pauses_world_of_game_screen() {
+fn scene_given_game_is_paused_when_down_key_is_held_for_3_ticks_then_game_stays_paused() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -7185,7 +7502,8 @@ fn scene_assert_that_p_key_pauses_world_of_game_screen() {
 }
 
 #[test]
-fn scene_assert_that_particles_of_a_blast_stay_on_cells_of_cross() {
+fn scene_given_bomb_on_cell_5_5_when_bomb_explodes_then_every_particle_stands_within_half_a_cell_of_cross()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -7297,7 +7615,8 @@ fn scene_assert_that_particles_of_a_blast_stay_on_cells_of_cross() {
 }
 
 #[test]
-fn scene_assert_that_particles_of_blast_are_gone_when_their_time_runs_out() {
+fn scene_given_there_is_a_bomb_explosion_when_longest_time_of_particles_runs_out_then_world_holds_no_particle()
+ {
     let game_settings = SETTINGS_AT_START;
     let ticks_from_the_drop =
         usize::try_from(game_settings.bomb_fuse_ticks + game_settings.particle_ticks_max)
@@ -7372,7 +7691,8 @@ fn scene_assert_that_particles_of_blast_are_gone_when_their_time_runs_out() {
 }
 
 #[test]
-fn scene_assert_that_pickup_under_a_wall_shows_when_blast_breaks_the_wall() {
+fn scene_given_hidden_pickup_under_destructible_wall_when_blast_breaks_the_wall_then_pickup_is_visible()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -7474,229 +7794,8 @@ fn scene_assert_that_pickup_under_a_wall_shows_when_blast_breaks_the_wall() {
 }
 
 #[test]
-fn scene_assert_that_player_does_not_enter_a_cell_with_a_bomb() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    setup_game(
-        &mut game,
-        game_settings,
-        Camera2D::new(IVec2::new(0, 0), CAMERA_ZOOM_AT_THE_START),
-    );
-    let level_set_up = try_set_up_a_new_game(
-        &mut game.current_scene,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.enemies_per_level,
-        game_settings.enemy_hits_to_die,
-        game_settings.enemy_max_speed_meters_per_second,
-        game_settings.enemy_size,
-        game_settings.level_at_the_start,
-        game_settings.lives_at_the_start,
-        game_settings.necromancer_spawn_ticks,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-        game_settings.seed,
-        game_settings.level_at_the_start,
-        false,
-    );
-    assert!(level_set_up, "the level of a new game is set up");
-
-    let world_state_game_at_the_start = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_at_the_start.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_at_the_start) = world_state_game_at_the_start else {
-        return;
-    };
-
-    const CURRENT_CELL: IVec2 = IVec2::new(1, 1);
-    world_state_game_at_the_start.player = create_player_in_cell(
-        CURRENT_CELL,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-
-    const CURRENT_TICKS_DROPPING_THE_BOMB: usize = 1;
-    run_frames_with_commands(
-        &mut game,
-        &[InputCommand::KeyDropBomb],
-        CURRENT_TICKS_DROPPING_THE_BOMB,
-    );
-    run_frames_with_commands(
-        &mut game,
-        &[InputCommand::KeyMoveRight],
-        calculate_ticks_of_one_cell_of_player(),
-    );
-    run_frames_with_commands(
-        &mut game,
-        &[InputCommand::KeyMoveLeft],
-        calculate_ticks_of_one_cell_of_player(),
-    );
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let place_of_the_player = IVec2::new(
-        world_state_game_at_the_end.player.collider.x,
-        world_state_game_at_the_end.player.collider.y,
-    );
-
-    const EXPECTED_PLACE: IVec2 = IVec2::new(34 * METER / 100, 18 * METER / 100);
-    assert!(
-        place_of_the_player == EXPECTED_PLACE,
-        "the player that held left toward the cell {CURRENT_CELL} of its bomb should stay on the center {EXPECTED_PLACE} of its own cell, it stands on {place_of_the_player}"
-    );
-}
-
-#[test]
-fn scene_assert_that_player_does_not_walk_into_a_breakable_wall() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
-    }
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
-    const CURRENT_CELL: IVec2 = IVec2::new(1, 1);
-    world_state_game_world_state.player = create_player_in_cell(
-        CURRENT_CELL,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
-
-    const CURRENT_WALL_CELL: IVec2 = IVec2::new(CURRENT_CELL.x + 1, CURRENT_CELL.y);
-    let wall = Wall::new(CURRENT_WALL_CELL, true);
-    write_at(
-        &mut world_state_game_world_state.level_grid.walls_destructible,
-        world_state_game_world_state
-            .level_grid
-            .wall_destructible_count,
-        wall,
-    );
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count += 1;
-
-    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_player();
-    run_frames_with_commands(&mut game, &[InputCommand::KeyMoveRight], ticks_of_one_cell);
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let place_of_the_player = IVec2::new(
-        world_state_game_at_the_end.player.collider.x,
-        world_state_game_at_the_end.player.collider.y,
-    );
-
-    const EXPECTED_PLACE: IVec2 = IVec2::new(18 * METER / 100, 18 * METER / 100);
-    assert!(
-        place_of_the_player == EXPECTED_PLACE,
-        "the player that held right for {ticks_of_one_cell} ticks toward the destructible wall at the cell {CURRENT_WALL_CELL} should stay on the center {EXPECTED_PLACE} of its own cell {CURRENT_CELL}, it stands on {place_of_the_player}"
-    );
-}
-
-#[test]
-fn scene_assert_that_player_does_not_walk_into_a_wall() {
-    let game_settings = SETTINGS_AT_START;
-    let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
-    }
-
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
-
-    const CURRENT_CELL: IVec2 = IVec2::new(1, 1);
-    world_state_game_world_state.player = create_player_in_cell(
-        CURRENT_CELL,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
-
-    const CURRENT_WALL_CELL: IVec2 = IVec2::new(CURRENT_CELL.x + 1, CURRENT_CELL.y);
-    if let Some(cell_of_the_solid_wall) = world_state_game_world_state
-        .level_grid
-        .walls_solid
-        .get_mut(world_state_game_world_state.level_grid.wall_solid_count)
-    {
-        *cell_of_the_solid_wall = CURRENT_WALL_CELL;
-    }
-    world_state_game_world_state.level_grid.wall_solid_count += 1;
-
-    let ticks_of_one_cell = calculate_ticks_of_one_cell_of_player();
-    run_frames_with_commands(&mut game, &[InputCommand::KeyMoveRight], ticks_of_one_cell);
-
-    let world_state_game_at_the_end = read_world_state_of_game(game.current_scene.as_ref());
-    assert!(
-        world_state_game_at_the_end.is_some(),
-        "the world of the test is in the game scene after the last step"
-    );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
-        return;
-    };
-
-    let place_of_the_player = IVec2::new(
-        world_state_game_at_the_end.player.collider.x,
-        world_state_game_at_the_end.player.collider.y,
-    );
-
-    const EXPECTED_PLACE: IVec2 = IVec2::new(18 * METER / 100, 18 * METER / 100);
-    assert!(
-        place_of_the_player == EXPECTED_PLACE,
-        "the player that held right for {ticks_of_one_cell} ticks toward the solid wall at the cell {CURRENT_WALL_CELL} should stay on the center {EXPECTED_PLACE} of its own cell {CURRENT_CELL}, it stands on {place_of_the_player}"
-    );
-}
-
-#[test]
-fn scene_assert_that_player_finishes_its_move_after_key_is_released() {
+fn scene_given_player_is_1_tick_into_its_move_right_without_a_key_held_when_ticks_of_one_cell_run_then_player_stands_on_center_of_next_cell()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -7770,7 +7869,8 @@ fn scene_assert_that_player_finishes_its_move_after_key_is_released() {
 }
 
 #[test]
-fn scene_assert_that_player_goes_back_to_one_bomb_after_a_lost_life() {
+fn scene_given_player_with_bomb_limit_3_in_blast_when_bomb_explodes_then_bomb_limit_of_player_is_1()
+{
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -7865,7 +7965,8 @@ fn scene_assert_that_player_goes_back_to_one_bomb_after_a_lost_life() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_player_goes_back_to_start_cell_when_an_enemy_touches_player() {
+fn scene_given_player_next_to_start_cell_when_enemy_walks_into_player_then_player_stands_on_its_start_cell()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -7991,7 +8092,7 @@ fn scene_assert_that_player_goes_back_to_start_cell_when_an_enemy_touches_player
 }
 
 #[test]
-fn scene_assert_that_player_in_blast_goes_back_to_start_cell() {
+fn scene_given_player_in_blast_when_bomb_explodes_then_player_stands_on_its_start_cell() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8080,7 +8181,7 @@ fn scene_assert_that_player_in_blast_goes_back_to_start_cell() {
 }
 
 #[test]
-fn scene_assert_that_player_in_blast_loses_a_life() {
+fn scene_given_player_with_3_lives_in_blast_when_bomb_explodes_then_lives_left_are_2() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8164,7 +8265,7 @@ fn scene_assert_that_player_in_blast_loses_a_life() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_player_loses_a_life_when_an_enemy_touches_player() {
+fn scene_given_player_with_3_lives_when_enemy_walks_into_player_then_lives_of_player_are_2() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8285,7 +8386,7 @@ fn scene_assert_that_player_loses_a_life_when_an_enemy_touches_player() {
 }
 
 #[test]
-fn scene_assert_that_player_moves_again_after_second_p_key() {
+fn scene_given_game_is_paused_when_p_key_is_pressed_again_with_down_held_then_player_moves_down() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8364,7 +8465,8 @@ fn scene_assert_that_player_moves_again_after_second_p_key() {
 }
 
 #[test]
-fn scene_assert_that_player_moves_one_cell_in_ticks_of_one_cell() {
+fn scene_given_player_stands_on_cell_1_1_when_player_holds_right_for_ticks_of_one_cell_then_player_stands_on_center_of_next_cell()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8432,7 +8534,7 @@ fn scene_assert_that_player_moves_one_cell_in_ticks_of_one_cell() {
 }
 
 #[test]
-fn scene_assert_that_player_on_door_who_chooses_goes_to_next_level() {
+fn scene_given_player_stands_on_door_of_level_1_when_player_chooses_next_level_then_level_is_2() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8514,7 +8616,8 @@ fn scene_assert_that_player_on_door_who_chooses_goes_to_next_level() {
 }
 
 #[test]
-fn scene_assert_that_player_places_bombs_up_to_maximum_and_no_more() {
+fn scene_given_player_with_bomb_limit_8_when_player_tries_9_drops_on_free_cells_then_world_holds_8_lit_bombs()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8612,7 +8715,8 @@ fn scene_assert_that_player_places_bombs_up_to_maximum_and_no_more() {
 }
 
 #[test]
-fn scene_assert_that_player_places_no_second_bomb_on_a_cell_that_holds_one() {
+fn scene_given_player_stands_on_its_lit_bomb_when_player_drops_again_on_that_cell_then_world_holds_1_lit_bomb()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8695,7 +8799,8 @@ fn scene_assert_that_player_places_no_second_bomb_on_a_cell_that_holds_one() {
 }
 
 #[test]
-fn scene_assert_that_player_stands_still_after_it_finishes_its_move() {
+fn scene_given_player_is_1_tick_into_its_move_right_without_a_key_held_when_player_finishes_its_move_then_velocity_of_player_is_zero()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8765,7 +8870,7 @@ fn scene_assert_that_player_stands_still_after_it_finishes_its_move() {
 }
 
 #[test]
-fn scene_assert_that_player_stays_in_place_while_game_is_paused() {
+fn scene_given_game_is_paused_when_player_holds_down_then_player_stays_in_place() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -8847,7 +8952,8 @@ fn scene_assert_that_player_stays_in_place_while_game_is_paused() {
 }
 
 #[test]
-fn scene_assert_that_player_steps_down_when_right_is_blocked_and_down_is_held() {
+fn scene_given_solid_wall_right_of_player_when_player_holds_right_and_down_then_player_steps_down()
+{
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -8916,7 +9022,8 @@ fn scene_assert_that_player_steps_down_when_right_is_blocked_and_down_is_held() 
 }
 
 #[test]
-fn scene_assert_that_player_steps_right_first_when_right_and_down_are_held() {
+fn scene_given_cells_right_of_and_below_player_are_free_when_player_holds_right_and_down_then_player_steps_right()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -8975,7 +9082,8 @@ fn scene_assert_that_player_steps_right_first_when_right_and_down_are_held() {
 }
 
 #[test]
-fn scene_assert_that_player_turns_back_during_a_move() {
+fn scene_given_player_is_1_tick_into_its_move_right_when_player_holds_left_then_player_stands_on_center_of_cell_it_started_from()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9053,7 +9161,7 @@ fn scene_assert_that_player_turns_back_during_a_move() {
 }
 
 #[test]
-fn scene_assert_that_player_walks_down_when_key_is_held() {
+fn scene_given_player_stands_on_free_cell_when_player_holds_down_then_player_walks_down() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9128,7 +9236,7 @@ fn scene_assert_that_player_walks_down_when_key_is_held() {
 }
 
 #[test]
-fn scene_assert_that_player_walks_left_when_key_is_held() {
+fn scene_given_player_stands_on_free_cell_when_player_holds_left_then_player_walks_left() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9203,7 +9311,8 @@ fn scene_assert_that_player_walks_left_when_key_is_held() {
 }
 
 #[test]
-fn scene_assert_that_player_walks_off_bomb_it_dropped() {
+fn scene_given_player_stands_on_its_lit_bomb_when_player_holds_right_for_ticks_of_one_cell_then_player_stands_on_center_of_next_cell()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9282,7 +9391,7 @@ fn scene_assert_that_player_walks_off_bomb_it_dropped() {
 }
 
 #[test]
-fn scene_assert_that_player_walks_right_when_key_is_held() {
+fn scene_given_player_stands_on_free_cell_when_player_holds_right_then_player_walks_right() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9357,7 +9466,7 @@ fn scene_assert_that_player_walks_right_when_key_is_held() {
 }
 
 #[test]
-fn scene_assert_that_player_walks_right_while_debug_interface_is_shown() {
+fn scene_given_debug_interface_is_shown_when_player_holds_right_then_player_walks_right() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9435,7 +9544,7 @@ fn scene_assert_that_player_walks_right_while_debug_interface_is_shown() {
 }
 
 #[test]
-fn scene_assert_that_player_walks_up_when_key_is_held() {
+fn scene_given_player_stands_on_free_cell_when_player_holds_up_then_player_walks_up() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9514,7 +9623,8 @@ fn scene_assert_that_player_walks_up_when_key_is_held() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_player_who_takes_bomb_pickup_can_drop_one_bomb_more() {
+fn scene_given_player_with_bomb_limit_1_when_player_walks_onto_bomb_pickup_then_bomb_limit_of_player_is_2()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9643,7 +9753,7 @@ fn scene_assert_that_player_who_takes_bomb_pickup_can_drop_one_bomb_more() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_player_who_takes_life_pickup_gets_one_life_more() {
+fn scene_given_player_with_3_lives_when_player_walks_onto_life_pickup_then_lives_of_player_are_4() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9772,7 +9882,7 @@ fn scene_assert_that_player_who_takes_life_pickup_gets_one_life_more() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_restart_clears_lost_game() {
+fn scene_given_game_is_lost_when_player_chooses_restart_then_level_outcome_is_none() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -9911,7 +10021,7 @@ fn scene_assert_that_restart_clears_lost_game() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_restart_gives_player_lives_at_start_again() {
+fn scene_given_game_is_lost_when_player_chooses_restart_then_lives_left_are_3() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -10050,7 +10160,7 @@ fn scene_assert_that_restart_gives_player_lives_at_start_again() {
     clippy::too_many_lines,
     reason = "the test follows the Odin test step by step"
 )]
-fn scene_assert_that_restart_sets_up_enemies_of_start_level() {
+fn scene_given_game_is_lost_when_player_chooses_restart_then_world_holds_1_enemy_of_start_level() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -10189,7 +10299,8 @@ fn scene_assert_that_restart_sets_up_enemies_of_start_level() {
 }
 
 #[test]
-fn scene_assert_that_second_f12_shows_camera_that_follows_player_after_debug_camera_moved() {
+fn scene_given_debug_interface_shows_zoomed_debug_camera_away_from_player_when_f12_is_pressed_again_then_view_shows_camera_that_follows_player()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -10260,7 +10371,7 @@ fn scene_assert_that_second_f12_shows_camera_that_follows_player_after_debug_cam
 }
 
 #[test]
-fn scene_assert_that_second_p_key_continues_world_of_game_screen() {
+fn scene_given_game_is_paused_when_p_key_is_pressed_again_then_game_is_not_paused() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -10333,7 +10444,8 @@ fn scene_assert_that_second_p_key_continues_world_of_game_screen() {
 }
 
 #[test]
-fn scene_assert_that_skeleton_chases_player_within_its_range() {
+fn scene_given_skeleton_4_cells_from_player_when_idle_time_of_skeleton_runs_out_then_path_of_skeleton_ends_on_cell_of_player()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -10442,7 +10554,7 @@ fn scene_assert_that_skeleton_chases_player_within_its_range() {
     clippy::too_many_lines,
     reason = "the test sets up the world and runs two blasts step by step"
 )]
-fn scene_assert_that_skeleton_dies_after_a_second_blast() {
+fn scene_given_skeleton_with_one_hit_left_when_a_second_blast_hits_it_then_skeleton_dies() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -10563,7 +10675,8 @@ fn scene_assert_that_skeleton_dies_after_a_second_blast() {
 }
 
 #[test]
-fn scene_assert_that_skeleton_does_not_chase_player_outside_its_range() {
+fn scene_given_skeleton_more_than_10_cells_from_player_when_idle_time_of_skeleton_runs_out_then_path_of_skeleton_does_not_end_on_cell_of_player()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -10660,47 +10773,37 @@ fn scene_assert_that_skeleton_does_not_chase_player_outside_its_range() {
     );
 }
 
-#[test]
-fn scene_assert_that_skeleton_survives_one_blast() {
+/// The skeleton of the world after one blast.
+struct SkeletonAfterOneBlast {
+    /// Whether the skeleton is alive.
+    alive: bool,
+    /// The hits the skeleton takes before it dies.
+    hits_left: i32,
+}
+
+/// Puts a skeleton two cells from a bomb on its last fuse tick and runs the tick of the blast.
+///
+/// Returns the skeleton after the blast, or `None` outside the game scene.
+#[must_use]
+fn explode_a_bomb_beside_a_skeleton() -> Option<SkeletonAfterOneBlast> {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
-    if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
-        return;
+    if !set_up_an_empty_level_with_the_player_in_cell(
+        &mut game,
+        game_settings,
+        START_CELL_OF_THE_PLAYER,
+    ) {
+        return None;
     }
 
-    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut());
-    assert!(
-        world_state_game_world_state.is_some(),
-        "the world of the test starts in the game scene"
-    );
-    let Some(world_state_game_world_state) = world_state_game_world_state else {
-        return;
-    };
+    let world_state_game_world_state = read_world_state_of_game_mut(game.current_scene.as_mut())?;
 
-    const CURRENT_CELL_OF_THE_PLAYER: IVec2 = START_CELL_OF_THE_PLAYER;
-    world_state_game_world_state.player = create_player_in_cell(
-        CURRENT_CELL_OF_THE_PLAYER,
-        game_settings.bombs_lit_at_a_time,
-        game_settings.lives_at_the_start,
-        game_settings.player_max_speed_meters_per_second,
-        game_settings.player_size,
-    );
-    world_state_game_world_state.level_grid.wall_solid_count = 0;
-    world_state_game_world_state
-        .level_grid
-        .wall_destructible_count = 0;
-    world_state_game_world_state.enemy_count = 0;
-    world_state_game_world_state.level_grid.pickup_count = 0;
-    world_state_game_world_state.enemies_alive =
-        i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
-
-    const CURRENT_CELL_OF_THE_SKELETON: IVec2 = IVec2::new(5, 1);
     write_at(
         &mut world_state_game_world_state.enemies,
         world_state_game_world_state.enemy_count,
         create_enemy_in_cell(
             EnemyKind::Skeleton,
-            CURRENT_CELL_OF_THE_SKELETON,
+            CELL_OF_THE_SKELETON_IN_ONE_BLAST,
             game_settings.enemy_size,
             game_settings.enemy_max_speed_meters_per_second,
             game_settings.enemy_hits_to_die,
@@ -10713,8 +10816,8 @@ fn scene_assert_that_skeleton_survives_one_blast() {
         i32::try_from(world_state_game_world_state.enemy_count).unwrap_or_default();
 
     const CURRENT_BOMB_CELL: IVec2 = IVec2::new(
-        CURRENT_CELL_OF_THE_SKELETON.x + 2,
-        CURRENT_CELL_OF_THE_SKELETON.y,
+        CELL_OF_THE_SKELETON_IN_ONE_BLAST.x + 2,
+        CELL_OF_THE_SKELETON_IN_ONE_BLAST.y,
     );
     const CURRENT_FUSE_TICK: i32 = 1;
     let bomb = Bomb::new(CURRENT_BOMB_CELL, CURRENT_FUSE_TICK, true);
@@ -10733,36 +10836,52 @@ fn scene_assert_that_skeleton_survives_one_blast() {
         world_state_game_at_the_end.is_some(),
         "the world of the test is in the game scene after the last step"
     );
-    let Some(world_state_game_at_the_end) = world_state_game_at_the_end else {
+    let world_state_game_at_the_end = world_state_game_at_the_end?;
+
+    Some(SkeletonAfterOneBlast {
+        alive: world_state_game_at_the_end
+            .enemies
+            .first()
+            .is_some_and(|enemy| enemy.alive),
+        hits_left: world_state_game_at_the_end
+            .enemies
+            .first()
+            .map_or_default(|enemy| enemy.hits_left),
+    })
+}
+
+#[test]
+fn scene_given_skeleton_in_blast_of_bomb_when_bomb_explodes_then_skeleton_stays_alive() {
+    let Some(skeleton) = explode_a_bomb_beside_a_skeleton() else {
         return;
     };
 
-    let alive_of_the_skeleton = world_state_game_at_the_end
-        .enemies
-        .first()
-        .is_some_and(|enemy| enemy.alive);
-
     const EXPECTED_ALIVE: bool = true;
     assert!(
-        alive_of_the_skeleton == EXPECTED_ALIVE,
-        "the skeleton at the cell {CURRENT_CELL_OF_THE_SKELETON} after one blast of the bomb at the cell {CURRENT_BOMB_CELL} should be alive: {EXPECTED_ALIVE}, it is {alive_of_the_skeleton}"
-    );
-
-    let hits_left_of_the_skeleton = world_state_game_at_the_end
-        .enemies
-        .first()
-        .map_or_default(|enemy| enemy.hits_left);
-
-    const EXPECTED_HITS_LEFT: i32 = 1;
-    assert!(
-        hits_left_of_the_skeleton == EXPECTED_HITS_LEFT,
-        "the hits left of a skeleton that dies after {} hits should be {EXPECTED_HITS_LEFT} after one blast, they are {hits_left_of_the_skeleton}",
-        read_of_enemy_kind(&game_settings.enemy_hits_to_die, EnemyKind::Skeleton)
+        skeleton.alive == EXPECTED_ALIVE,
+        "that the skeleton at the cell {CELL_OF_THE_SKELETON_IN_ONE_BLAST} is alive after one blast should be {EXPECTED_ALIVE}, it is {}",
+        skeleton.alive
     );
 }
 
 #[test]
-fn scene_assert_that_start_level_allows_one_bomb_at_a_time() {
+fn scene_given_skeleton_in_blast_of_bomb_when_bomb_explodes_then_hits_left_of_skeleton_are_1() {
+    let Some(skeleton) = explode_a_bomb_beside_a_skeleton() else {
+        return;
+    };
+
+    const EXPECTED_HITS_LEFT: i32 = 1;
+    assert!(
+        skeleton.hits_left == EXPECTED_HITS_LEFT,
+        "the hits left of a skeleton that dies after {} hits should be {EXPECTED_HITS_LEFT} after one blast, they are {}",
+        read_of_enemy_kind(&SETTINGS_AT_START.enemy_hits_to_die, EnemyKind::Skeleton),
+        skeleton.hits_left
+    );
+}
+
+#[test]
+fn scene_given_player_stands_on_its_lit_bomb_on_start_level_when_player_drops_a_second_bomb_one_cell_away_then_world_holds_1_lit_bomb()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -10831,7 +10950,8 @@ fn scene_assert_that_start_level_allows_one_bomb_at_a_time() {
 }
 
 #[test]
-fn scene_assert_that_start_level_has_one_enemy() {
+fn scene_given_new_game_at_start_level_when_player_drops_a_second_bomb_one_cell_away_then_world_holds_1_enemy()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -10893,7 +11013,8 @@ fn scene_assert_that_start_level_has_one_enemy() {
 }
 
 #[test]
-fn scene_assert_that_two_blasts_in_one_tick_kill_a_skeleton() {
+fn scene_given_skeleton_in_blasts_of_two_bombs_when_both_bombs_explode_in_one_tick_then_skeleton_dies()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     if !set_up_a_new_game_of_the_test(&mut game, game_settings) {
@@ -10997,7 +11118,8 @@ fn scene_assert_that_two_blasts_in_one_tick_kill_a_skeleton() {
 }
 
 #[test]
-fn scene_assert_that_two_hits_in_one_tick_take_one_life() {
+fn scene_given_player_with_3_lives_in_blasts_of_two_bombs_when_both_bombs_explode_in_one_tick_then_lives_of_player_are_2()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(

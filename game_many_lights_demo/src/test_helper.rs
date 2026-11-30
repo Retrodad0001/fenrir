@@ -15,7 +15,7 @@ use crate::atlas_generated::AtlasSpriteKind;
 use crate::atlas_sprites_generated::frame_of_sprite;
 use crate::core_entities::{Light, Wall};
 use crate::core_game_info::GameInfo;
-use crate::core_graphics::read_gpu_of_game;
+use crate::core_graphics::{read_gpu_of_game, read_layer_size_of_atlases};
 use crate::core_input::{Input, InputCommand};
 use crate::core_logging::start_logging;
 use crate::core_rendering::calculate_reaches_of_lights;
@@ -65,6 +65,28 @@ pub(crate) struct SpriteRecordedOfTest {
     pub(crate) sprite: SpriteOfTest,
     /// Whether the sprite reached the pixels at least once.
     pub(crate) reached: bool,
+}
+
+/// The last frame a test drew of a scene, read back, with what the checks of its sprites read
+/// after the GPU of the test is gone.
+#[derive(Clone, Debug)]
+pub(crate) struct DrawnFrameOfTest {
+    /// The frame read back from the GPU.
+    pub(crate) snapshot: Snapshot,
+    /// The camera the frame was drawn under.
+    pub(crate) camera: Camera2D,
+    /// The size of the projection of the frame.
+    pub(crate) projection_size: IVec2,
+    /// The size of a layer of the atlases.
+    pub(crate) layer_size: IVec2,
+    /// The light glows the scene recorded.
+    pub(crate) light_glows: Vec<SpriteInstance>,
+    /// The light torches the scene recorded.
+    pub(crate) light_torches: Vec<SpriteInstance>,
+    /// The overlay sprites the scene recorded.
+    pub(crate) overlay_sprites: Vec<SpriteInstance>,
+    /// The overlay glyphs the scene recorded.
+    pub(crate) overlay_glyphs: Vec<SpriteInstance>,
 }
 
 /// A light a test adds to a world and the wall the test adds below it.
@@ -208,12 +230,86 @@ pub(crate) fn draw_and_read_window_into_a_snapshot(
     result
 }
 
-/// Checks that every atlas sprite is recorded at least once in the lists and that a sprite of
-/// every atlas sprite reached the pixels of the snapshot.
+/// Draws frames of the demo, reads the last one back and takes the lists the scene recorded for
+/// it, and checks with the name of the frame that it was read back.
+#[must_use]
+pub(crate) fn draw_and_read_window_into_a_drawn_frame(
+    game: &mut GameInfo<'_>,
+    name_of_the_frame: &str,
+) -> Option<DrawnFrameOfTest> {
+    let snapshot = draw_and_read_window_into_a_snapshot(
+        game,
+        CURRENT_FRAMES_BEFORE_THE_SNAPSHOT,
+        name_of_the_frame,
+    )?;
+
+    Some(DrawnFrameOfTest {
+        snapshot,
+        camera: game.camera,
+        projection_size: game.render_configuration.projection_size,
+        layer_size: read_layer_size_of_atlases(game.renderer.atlases.as_ref()),
+        light_glows: std::mem::take(&mut game.renderer.light.glows),
+        light_torches: std::mem::take(&mut game.renderer.light.torches),
+        overlay_sprites: std::mem::take(&mut game.renderer.overlay.sprites),
+        overlay_glyphs: std::mem::take(&mut game.renderer.overlay.glyphs),
+    })
+}
+
+/// Returns the instance an atlas sprite gets when it is drawn, which the tests compare the
+/// recorded instances with.
+#[must_use]
+fn create_instance_of_atlas_sprite(
+    atlas_sprite: AtlasSpriteKind,
+    layer_size: IVec2,
+) -> SpriteInstance {
+    create_sprite_instance_from_page(
+        frame_of_sprite(atlas_sprite),
+        layer_size,
+        FRect::new(0.0, 0.0, 0.0, 0.0),
+        0.0,
+        NO_TINT_COLOR,
+        ATLAS_INDEX,
+    )
+}
+
+/// Returns whether an instance shows the frame of an atlas sprite.
+#[must_use]
 #[expect(
     clippy::float_cmp,
     reason = "as the Odin procedure, the texture rectangles of the same sprite frame are compared exactly"
 )]
+fn is_instance_of_frame(instance: &SpriteInstance, instance_of_the_frame: &SpriteInstance) -> bool {
+    instance.atlas_index == instance_of_the_frame.atlas_index
+        && instance.uv_rect == instance_of_the_frame.uv_rect
+}
+
+/// Checks that every atlas sprite is recorded at least once in the lists.
+pub(crate) fn expect_that_every_atlas_sprite_is_recorded(
+    layer_size: IVec2,
+    atlas_sprites: &[AtlasSpriteKind],
+    instance_lists: &[&[SpriteInstance]],
+    scene_kind_name: &str,
+) {
+    let mut sprites_not_recorded = Vec::new();
+    for atlas_sprite in atlas_sprites {
+        let instance_of_the_frame = create_instance_of_atlas_sprite(*atlas_sprite, layer_size);
+        let atlas_sprite_recorded = instance_lists
+            .iter()
+            .flat_map(|instance_list| instance_list.iter())
+            .any(|instance| is_instance_of_frame(instance, &instance_of_the_frame));
+        if !atlas_sprite_recorded {
+            sprites_not_recorded.push(*atlas_sprite);
+        }
+    }
+
+    const EXPECTED_SPRITES_NOT_RECORDED: [AtlasSpriteKind; 0] = [];
+    assert_eq!(
+        sprites_not_recorded, EXPECTED_SPRITES_NOT_RECORDED,
+        "the sprites that the {scene_kind_name} recorded no sprite of should be {EXPECTED_SPRITES_NOT_RECORDED:?}, they are {sprites_not_recorded:?}"
+    );
+}
+
+/// Checks that a sprite of every atlas sprite in the lists reached the pixels of the snapshot.
 pub(crate) fn expect_that_every_atlas_sprite_reached_pixels(
     projection_size: IVec2,
     layer_size: IVec2,
@@ -224,28 +320,15 @@ pub(crate) fn expect_that_every_atlas_sprite_reached_pixels(
     snapshot: &Snapshot,
 ) {
     let background = read_background_of_snapshot(snapshot);
+    let mut sprites_that_miss_the_pixels = Vec::new();
     for atlas_sprite in atlas_sprites {
-        let frame_of_the_sprite = frame_of_sprite(*atlas_sprite);
-        let instance_of_the_frame = create_sprite_instance_from_page(
-            frame_of_the_sprite,
-            layer_size,
-            FRect::new(0.0, 0.0, 0.0, 0.0),
-            0.0,
-            NO_TINT_COLOR,
-            ATLAS_INDEX,
-        );
-        let mut instances_recorded = 0;
-        let mut frame_reached = false;
-        for instance_list in instance_lists {
-            for instance in *instance_list {
-                if instance.atlas_index != instance_of_the_frame.atlas_index
-                    || instance.uv_rect != instance_of_the_frame.uv_rect
-                {
-                    continue;
-                }
-
-                instances_recorded += 1;
-                if is_instance_on_snapshot(
+        let instance_of_the_frame = create_instance_of_atlas_sprite(*atlas_sprite, layer_size);
+        let frame_reached = instance_lists
+            .iter()
+            .flat_map(|instance_list| instance_list.iter())
+            .filter(|instance| is_instance_of_frame(instance, &instance_of_the_frame))
+            .any(|instance| {
+                is_instance_on_snapshot(
                     snapshot,
                     instance.pos,
                     instance.size,
@@ -253,24 +336,18 @@ pub(crate) fn expect_that_every_atlas_sprite_reached_pixels(
                     background,
                     projection_size,
                     camera,
-                ) {
-                    frame_reached = true;
-                }
-            }
+                )
+            });
+        if !frame_reached {
+            sprites_that_miss_the_pixels.push(*atlas_sprite);
         }
-
-        const EXPECTED_INSTANCES_OF_THE_FRAME_AT_LEAST: usize = 1;
-        assert!(
-            instances_recorded >= EXPECTED_INSTANCES_OF_THE_FRAME_AT_LEAST,
-            "the {scene_kind_name} should record at least {EXPECTED_INSTANCES_OF_THE_FRAME_AT_LEAST} sprite of the atlas sprite {atlas_sprite:?}, it recorded {instances_recorded}"
-        );
-
-        const EXPECTED_THE_FRAME_REACHED_THE_PIXELS: bool = true;
-        assert_eq!(
-            frame_reached, EXPECTED_THE_FRAME_REACHED_THE_PIXELS,
-            "that a sprite of the atlas sprite {atlas_sprite:?} of the {scene_kind_name} reached the pixels should be {EXPECTED_THE_FRAME_REACHED_THE_PIXELS}, it is {frame_reached}"
-        );
     }
+
+    const EXPECTED_SPRITES_THAT_MISS_THE_PIXELS: [AtlasSpriteKind; 0] = [];
+    assert_eq!(
+        sprites_that_miss_the_pixels, EXPECTED_SPRITES_THAT_MISS_THE_PIXELS,
+        "the sprites of the {scene_kind_name} that no sprite of reached the pixels should be {EXPECTED_SPRITES_THAT_MISS_THE_PIXELS:?}, they are {sprites_that_miss_the_pixels:?}"
+    );
 }
 
 /// Checks that every wall and every light of the world reached the pixels of the snapshot.

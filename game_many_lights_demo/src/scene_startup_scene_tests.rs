@@ -12,7 +12,7 @@ use crate::test_helper::run_update_with_commands;
 use crate::{setup_game, switch_world_to_scene_of_startup};
 
 #[test]
-fn scene_assert_that_pointer_beside_start_does_not_hover_it_in_scene_startup() {
+fn scene_given_startup_scene_when_pointer_is_beside_start_then_start_is_not_hovered() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -42,7 +42,7 @@ fn scene_assert_that_pointer_beside_start_does_not_hover_it_in_scene_startup() {
 }
 
 #[test]
-fn scene_assert_that_pointer_on_start_hovers_it_in_scene_startup() {
+fn scene_given_startup_scene_when_pointer_is_on_start_then_start_is_hovered() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -76,7 +76,7 @@ fn scene_assert_that_pointer_on_start_hovers_it_in_scene_startup() {
 }
 
 #[test]
-fn scene_assert_that_pointer_on_start_changes_its_color_with_the_mouse() {
+fn scene_given_startup_scene_when_pointer_is_on_start_then_start_has_hovered_color() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -114,7 +114,7 @@ fn scene_assert_that_pointer_on_start_changes_its_color_with_the_mouse() {
 }
 
 #[test]
-fn scene_assert_that_click_beside_start_does_not_start_game_scene_with_the_mouse() {
+fn scene_given_startup_scene_when_mouse_clicks_beside_start_then_world_stays_in_startup_scene() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -132,7 +132,7 @@ fn scene_assert_that_click_beside_start_does_not_start_game_scene_with_the_mouse
 }
 
 #[test]
-fn scene_assert_that_enter_starts_game_scene_with_the_keyboard() {
+fn scene_given_startup_scene_when_enter_key_is_pressed_then_game_scene_starts() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -155,7 +155,7 @@ fn scene_assert_that_enter_starts_game_scene_with_the_keyboard() {
 }
 
 #[test]
-fn scene_assert_that_numpad_enter_starts_game_scene_with_the_keyboard() {
+fn scene_given_startup_scene_when_numpad_enter_key_is_pressed_then_game_scene_starts() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -178,7 +178,7 @@ fn scene_assert_that_numpad_enter_starts_game_scene_with_the_keyboard() {
 }
 
 #[test]
-fn scene_assert_that_space_starts_game_scene_with_the_keyboard() {
+fn scene_given_startup_scene_when_space_key_is_pressed_then_game_scene_starts() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -201,7 +201,7 @@ fn scene_assert_that_space_starts_game_scene_with_the_keyboard() {
 }
 
 #[test]
-fn scene_assert_that_letter_key_does_not_start_game_scene_with_the_keyboard() {
+fn scene_given_startup_scene_when_key_a_is_pressed_then_game_scene_does_not_start() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);

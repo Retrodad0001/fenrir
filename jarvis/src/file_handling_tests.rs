@@ -5,7 +5,7 @@ use crate::check_atlas_should_be_rebuilt::{
 use crate::{IONode, SpriteFileFault};
 
 #[test]
-fn assert_that_directory_in_sprite_directory_is_fourth_file() {
+fn given_directory_in_sprite_directory_when_its_fault_is_determined_then_fault_is_fourth_file() {
     let current_io_node = IONode::new("bat".to_owned(), true);
 
     const CURRENT_EXTENSIONS: [&str; 3] = [
@@ -24,7 +24,8 @@ fn assert_that_directory_in_sprite_directory_is_fourth_file() {
 }
 
 #[test]
-fn assert_that_file_of_other_name_in_sprite_directory_does_not_carry_directory_name() {
+fn given_file_of_other_name_in_sprite_directory_when_its_fault_is_determined_then_fault_is_name_is_not_directory_name()
+ {
     let current_io_node = IONode::new("bomb.png".to_owned(), false);
 
     const CURRENT_EXTENSIONS: [&str; 3] = [
@@ -43,7 +44,8 @@ fn assert_that_file_of_other_name_in_sprite_directory_does_not_carry_directory_n
 }
 
 #[test]
-fn assert_that_file_of_other_type_in_sprite_directory_is_fourth_file() {
+fn given_file_of_other_type_in_sprite_directory_when_its_fault_is_determined_then_fault_is_fourth_file()
+ {
     let current_io_node = IONode::new("bat.txt".to_owned(), false);
 
     const CURRENT_EXTENSIONS: [&str; 3] = [
@@ -62,7 +64,7 @@ fn assert_that_file_of_other_type_in_sprite_directory_is_fourth_file() {
 }
 
 #[test]
-fn assert_that_source_of_sprite_in_its_directory_has_no_fault() {
+fn given_sprite_source_in_its_directory_when_its_fault_is_determined_then_it_has_no_fault() {
     let current_io_node = IONode::new("bat.aseprite".to_owned(), false);
 
     const CURRENT_EXTENSIONS: [&str; 3] = [

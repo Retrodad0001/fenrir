@@ -1,7 +1,7 @@
 use fenrir_utils::graphics::NO_TINT_COLOR;
 use fenrir_utils::math::{METER, convert_irect_to_frect};
 use fenrir_utils::test_helpers::{
-    create_gpu_of_the_test, download_texture_into_a_snapshot,
+    Snapshot, create_gpu_of_the_test, download_texture_into_a_snapshot,
     is_any_pixel_rect_different_from_background_by_difference, read_pixel_image_by_place,
 };
 use fenrir_utils::types::{Camera2D, FRect, IRect};
@@ -26,7 +26,8 @@ use crate::test_helper::CURRENT_DIFFERENCE_AT_LEAST;
 use crate::{set_up_game, try_initialize};
 
 #[test]
-fn integration_assert_that_hud_font_page_follows_scale_of_window() {
+fn render_given_window_of_test_size_when_frame_is_drawn_then_hud_font_page_holds_2_texels_per_unit()
+{
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -80,7 +81,8 @@ fn integration_assert_that_hud_font_page_follows_scale_of_window() {
 }
 
 #[test]
-fn integration_assert_that_text_font_page_keeps_its_scale_when_window_changes() {
+fn render_given_window_of_test_size_when_frame_is_drawn_then_text_font_page_keeps_1_texel_per_unit()
+{
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -133,10 +135,37 @@ fn integration_assert_that_text_font_page_keeps_its_scale_when_window_changes() 
     stop_game_of_render_test(&mut game);
 }
 
-#[test]
+/// An atlas sprite drawn on a place of its own: the rect the sprite should cover on the output
+/// texture, and the bands outside the edges of that rect it should not reach.
+struct AtlasSpriteOnTheOutputTexture {
+    /// The atlas sprite.
+    atlas_sprite: AtlasSpriteKind,
+    /// The rect the atlas sprite should cover on the output texture.
+    rect: IRect,
+    /// The bands outside the edges of the rect, each with the name of its edge.
+    bands_and_edges_outside_the_rect: [(IRect, &'static str); 4],
+}
+
+/// The output texture of a frame that draws every atlas sprite on a place of its own, with the
+/// atlas sprites and their rects on it.
+struct EveryAtlasSpriteOnTheOutputTexture {
+    /// The pixels of the output texture.
+    snapshot: Snapshot,
+    /// The pixel of the background of the output texture.
+    pixel_of_the_background: [u8; 4],
+    /// The atlas sprites with their rects.
+    atlas_sprites: Vec<AtlasSpriteOnTheOutputTexture>,
+}
+
+/// Starts a render test, draws every atlas sprite on a place of its own under a zoomed camera,
+/// reads the output texture back and works out the rect of every atlas sprite on it and the bands
+/// outside that rect.
+///
+/// Returns the output texture with the atlas sprites, or `None` when it could not be read back.
+#[must_use]
 #[expect(
     clippy::too_many_lines,
-    reason = "the test follows the Odin test step by step"
+    reason = "the helper follows the Odin test step by step"
 )]
 #[expect(
     clippy::cast_possible_truncation,
@@ -144,7 +173,7 @@ fn integration_assert_that_text_font_page_keeps_its_scale_when_window_changes() 
     clippy::cast_precision_loss,
     reason = "same casts as the Odin test, on the few whole texels of a sprite frame, the place of an atlas sprite and the zoom of the camera"
 )]
-fn render_test_assert_that_every_atlas_sprite_reaches_its_place_on_output_texture() {
+fn draw_every_atlas_sprite_on_its_own_place() -> Option<EveryAtlasSpriteOnTheOutputTexture> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::default();
     let mut window_events = WindowEvents::default();
@@ -269,13 +298,12 @@ fn render_test_assert_that_every_atlas_sprite_reaches_its_place_on_output_textur
         snapshot.is_some(),
         "the frame with every atlas sprite is read back"
     );
-    let Some(snapshot) = snapshot else {
-        return;
-    };
+    let snapshot = snapshot?;
 
     let pixel_of_the_background =
         read_pixel_image_by_place(&snapshot.pixels, snapshot.size, IVec2::new(0, 0));
     let projection_size = game.render_configuration.projection_size;
+    let mut atlas_sprites = Vec::with_capacity(atlas_sprites_and_places_in_the_world.len());
     for (atlas_sprite, place_in_the_world) in atlas_sprites_and_places_in_the_world {
         let left_in_pixels = place_in_the_world.x * PIXELS_PER_METER / METER;
         let top_in_pixels = place_in_the_world.y * PIXELS_PER_METER / METER;
@@ -306,26 +334,10 @@ fn render_test_assert_that_every_atlas_sprite_reaches_its_place_on_output_textur
             && expected_rect_on_the_output.y + expected_rect_on_the_output.h + reach_of_the_bands
                 <= snapshot.size.y;
 
-        const EXPECTED_RECT_WITH_THE_BANDS_INSIDE_THE_OUTPUT: bool = true;
-        assert_eq!(
-            rect_with_the_bands_inside_the_output, EXPECTED_RECT_WITH_THE_BANDS_INSIDE_THE_OUTPUT,
-            "that the rect {expected_rect_on_the_output:?} of the atlas sprite {atlas_sprite:?} with its bands lies inside the output texture of {} should be {EXPECTED_RECT_WITH_THE_BANDS_INSIDE_THE_OUTPUT}, it is {rect_with_the_bands_inside_the_output}",
+        assert!(
+            rect_with_the_bands_inside_the_output,
+            "the rect {expected_rect_on_the_output:?} of the atlas sprite {atlas_sprite:?} with its bands lies inside the output texture of {}",
             snapshot.size
-        );
-
-        let atlas_sprite_reached_its_rect =
-            is_any_pixel_rect_different_from_background_by_difference(
-                &snapshot.pixels,
-                snapshot.size,
-                expected_rect_on_the_output,
-                pixel_of_the_background,
-                CURRENT_DIFFERENCE_AT_LEAST,
-            );
-
-        const EXPECTED_ATLAS_SPRITE_REACHED_ITS_RECT: bool = true;
-        assert_eq!(
-            atlas_sprite_reached_its_rect, EXPECTED_ATLAS_SPRITE_REACHED_ITS_RECT,
-            "that the atlas sprite {atlas_sprite:?} changed the pixels of the output texture inside the rect {expected_rect_on_the_output:?} should be {EXPECTED_ATLAS_SPRITE_REACHED_ITS_RECT}, it is {atlas_sprite_reached_its_rect}"
         );
 
         let bands_and_edges_outside_the_rect = [
@@ -370,23 +382,78 @@ fn render_test_assert_that_every_atlas_sprite_reaches_its_place_on_output_textur
                 "bottom",
             ),
         ];
+        atlas_sprites.push(AtlasSpriteOnTheOutputTexture {
+            atlas_sprite,
+            rect: expected_rect_on_the_output,
+            bands_and_edges_outside_the_rect,
+        });
+    }
+
+    stop_game_of_render_test(&mut game);
+
+    Some(EveryAtlasSpriteOnTheOutputTexture {
+        snapshot,
+        pixel_of_the_background,
+        atlas_sprites,
+    })
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_when_every_sprite_is_drawn_on_its_own_place_then_every_atlas_sprite_reaches_its_rect()
+ {
+    let Some(output) = draw_every_atlas_sprite_on_its_own_place() else {
+        return;
+    };
+
+    for AtlasSpriteOnTheOutputTexture {
+        atlas_sprite, rect, ..
+    } in output.atlas_sprites
+    {
+        let atlas_sprite_reached_its_rect =
+            is_any_pixel_rect_different_from_background_by_difference(
+                &output.snapshot.pixels,
+                output.snapshot.size,
+                rect,
+                output.pixel_of_the_background,
+                CURRENT_DIFFERENCE_AT_LEAST,
+            );
+
+        const EXPECTED_ATLAS_SPRITE_REACHED_ITS_RECT: bool = true;
+        assert_eq!(
+            atlas_sprite_reached_its_rect, EXPECTED_ATLAS_SPRITE_REACHED_ITS_RECT,
+            "that the atlas sprite {atlas_sprite:?} changed the pixels of the output texture inside the rect {rect:?} should be {EXPECTED_ATLAS_SPRITE_REACHED_ITS_RECT}, it is {atlas_sprite_reached_its_rect}"
+        );
+    }
+}
+
+#[test]
+fn render_given_there_is_an_atlas_with_sprites_when_every_sprite_is_drawn_on_its_own_place_then_no_atlas_sprite_reaches_band_outside_its_rect()
+ {
+    let Some(output) = draw_every_atlas_sprite_on_its_own_place() else {
+        return;
+    };
+
+    for AtlasSpriteOnTheOutputTexture {
+        atlas_sprite,
+        rect,
+        bands_and_edges_outside_the_rect,
+    } in output.atlas_sprites
+    {
         for (band, edge_of_the_band) in bands_and_edges_outside_the_rect {
             let atlas_sprite_reached_the_band =
                 is_any_pixel_rect_different_from_background_by_difference(
-                    &snapshot.pixels,
-                    snapshot.size,
+                    &output.snapshot.pixels,
+                    output.snapshot.size,
                     band,
-                    pixel_of_the_background,
+                    output.pixel_of_the_background,
                     CURRENT_DIFFERENCE_AT_LEAST,
                 );
 
             const EXPECTED_ATLAS_SPRITE_REACHED_THE_BAND: bool = false;
             assert_eq!(
                 atlas_sprite_reached_the_band, EXPECTED_ATLAS_SPRITE_REACHED_THE_BAND,
-                "that the atlas sprite {atlas_sprite:?} changed the pixels of the band {band:?} outside the {edge_of_the_band} edge of its rect {expected_rect_on_the_output:?} should be {EXPECTED_ATLAS_SPRITE_REACHED_THE_BAND}, it is {atlas_sprite_reached_the_band}"
+                "that the atlas sprite {atlas_sprite:?} changed the pixels of the band {band:?} outside the {edge_of_the_band} edge of its rect {rect:?} should be {EXPECTED_ATLAS_SPRITE_REACHED_THE_BAND}, it is {atlas_sprite_reached_the_band}"
             );
         }
     }
-
-    stop_game_of_render_test(&mut game);
 }

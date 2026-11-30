@@ -1,7 +1,8 @@
 use super::{SCREEN_LINE_MAX, calculate_index_of_screen_line};
 
 #[test]
-fn assert_that_index_of_screen_line_wraps_after_last_line() {
+fn given_first_screen_line_at_last_index_when_index_two_lines_later_is_calculated_then_it_wraps_to_index_1()
+ {
     const CURRENT_PLACE_FROM_THE_OLDEST: usize = 2;
     const CURRENT_SCREEN_LINE_FIRST: usize = SCREEN_LINE_MAX - 1;
     let index =

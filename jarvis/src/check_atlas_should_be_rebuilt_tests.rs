@@ -6,7 +6,8 @@ use super::{
 use crate::{Frame, Sprite};
 
 #[test]
-fn assert_that_frame_with_lower_index_comes_before_frame_with_higher_index() {
+fn given_frames_of_lower_and_higher_index_when_they_are_ordered_then_frame_of_lower_index_comes_first()
+ {
     const CURRENT_FRAME_LEFT: Frame = Frame::new(1, 0, 0, 0, 0, 0);
     const CURRENT_FRAME_RIGHT: Frame = Frame::new(2, 0, 0, 0, 0, 0);
     let before = is_left_frame_before_right_frame(CURRENT_FRAME_LEFT, CURRENT_FRAME_RIGHT);
@@ -19,7 +20,7 @@ fn assert_that_frame_with_lower_index_comes_before_frame_with_higher_index() {
 }
 
 #[test]
-fn assert_that_generated_atlas_source_closes_every_brace() {
+fn given_atlases_and_frames_when_atlas_source_is_generated_then_every_brace_is_closed() {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -53,7 +54,8 @@ fn assert_that_generated_atlas_source_closes_every_brace() {
 }
 
 #[test]
-fn assert_that_generated_atlas_source_holds_frect_literal_of_every_frame() {
+fn given_atlases_and_frames_when_atlas_source_is_generated_then_it_holds_frect_literal_of_every_frame()
+ {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -96,7 +98,7 @@ fn assert_that_generated_atlas_source_holds_frect_literal_of_every_frame() {
 }
 
 #[test]
-fn assert_that_generated_atlas_source_holds_no_format_error() {
+fn given_atlases_and_frames_when_atlas_source_is_generated_then_it_holds_no_format_error() {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -131,7 +133,8 @@ fn assert_that_generated_atlas_source_holds_no_format_error() {
 }
 
 #[test]
-fn assert_that_generated_atlas_source_imports_types_of_fenrir_utils_from_package_of_game() {
+fn given_atlases_and_frames_when_atlas_source_is_generated_then_it_imports_types_of_fenrir_utils_from_package_of_game()
+ {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -164,7 +167,8 @@ fn assert_that_generated_atlas_source_imports_types_of_fenrir_utils_from_package
 }
 
 #[test]
-fn assert_that_generated_atlas_source_matches_text_rustfmt_leaves_unchanged() {
+fn given_atlases_and_frames_when_atlas_source_is_generated_then_it_is_text_rustfmt_leaves_unchanged()
+ {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -220,7 +224,7 @@ fn assert_that_generated_atlas_source_matches_text_rustfmt_leaves_unchanged() {
 }
 
 #[test]
-fn assert_that_generated_atlas_source_of_one_atlas_and_one_frame_holds_constants() {
+fn given_one_atlas_and_one_frame_when_atlas_source_is_generated_then_it_holds_constants() {
     let current_sprites = [Sprite {
         atlas: "atlas1".to_owned(),
         name: "asteroid_small".to_owned(),
@@ -271,7 +275,7 @@ fn assert_that_generated_atlas_source_of_one_atlas_and_one_frame_holds_constants
 }
 
 #[test]
-fn assert_that_generated_atlas_source_of_one_atlas_holds_its_file_and_no_atlas_kind() {
+fn given_one_atlas_when_atlas_source_is_generated_then_it_holds_its_file_without_atlas_kind() {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -339,7 +343,7 @@ fn assert_that_generated_atlas_source_of_one_atlas_holds_its_file_and_no_atlas_k
 }
 
 #[test]
-fn assert_that_generated_atlas_source_names_atlas_of_every_frame() {
+fn given_atlases_and_frames_when_atlas_source_is_generated_then_it_names_atlas_of_every_frame() {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -381,7 +385,7 @@ fn assert_that_generated_atlas_source_names_atlas_of_every_frame() {
 }
 
 #[test]
-fn assert_that_generated_atlas_source_names_file_of_every_atlas() {
+fn given_atlases_and_frames_when_atlas_source_is_generated_then_it_names_file_of_every_atlas() {
     let current_sprites = [
         Sprite {
             atlas: "atlas1".to_owned(),
@@ -422,7 +426,8 @@ fn assert_that_generated_atlas_source_names_file_of_every_atlas() {
 }
 
 #[test]
-fn assert_that_name_of_atlas_sprite_kind_is_sprite_name_in_capitals_with_index() {
+fn given_sprite_name_and_index_when_atlas_sprite_kind_is_named_then_name_is_sprite_name_in_capitals_with_index()
+ {
     const CURRENT_FRAME_INDEX: usize = 3;
     const CURRENT_SPRITE_NAME: &str = "ball";
     let name = determine_atlas_sprite_kind_name_based_on_sprite_name(
@@ -438,7 +443,8 @@ fn assert_that_name_of_atlas_sprite_kind_is_sprite_name_in_capitals_with_index()
 }
 
 #[test]
-fn assert_that_sprite_name_in_two_atlases_differing_in_case_is_found() {
+fn given_sprite_name_in_two_atlases_in_other_case_when_names_are_checked_for_duplicates_then_name_is_found()
+ {
     const CURRENT_NAMES_OF_THE_SPRITES: [&str; 2] = ["Ball", "ball"];
     let name = find_name_of_sprite_in_two_atlases(&CURRENT_NAMES_OF_THE_SPRITES);
 
@@ -453,7 +459,7 @@ fn assert_that_sprite_name_in_two_atlases_differing_in_case_is_found() {
 }
 
 #[test]
-fn assert_that_sprite_name_in_two_atlases_is_found() {
+fn given_sprite_name_in_two_atlases_when_names_are_checked_for_duplicates_then_name_is_found() {
     const CURRENT_NAMES_OF_THE_SPRITES: [&str; 3] = ["ball", "paddle", "ball"];
     let name = find_name_of_sprite_in_two_atlases(&CURRENT_NAMES_OF_THE_SPRITES);
 
@@ -468,7 +474,8 @@ fn assert_that_sprite_name_in_two_atlases_is_found() {
 }
 
 #[test]
-fn assert_that_sprite_names_unique_over_atlases_find_no_name() {
+fn given_sprite_names_unique_over_atlases_when_names_are_checked_for_duplicates_then_no_name_is_found()
+ {
     const CURRENT_NAMES_OF_THE_SPRITES: [&str; 2] = ["ball", "paddle"];
     let found = find_name_of_sprite_in_two_atlases(&CURRENT_NAMES_OF_THE_SPRITES).is_some();
 
@@ -480,7 +487,8 @@ fn assert_that_sprite_names_unique_over_atlases_find_no_name() {
 }
 
 #[test]
-fn assert_that_sprite_of_earlier_atlas_comes_before_sprite_of_later_atlas() {
+fn given_sprites_of_earlier_and_later_atlas_when_they_are_ordered_then_sprite_of_earlier_atlas_comes_first()
+ {
     let current_sprite_left = Sprite {
         atlas: "atlas1".to_owned(),
         name: "paddle".to_owned(),
@@ -501,7 +509,8 @@ fn assert_that_sprite_of_earlier_atlas_comes_before_sprite_of_later_atlas() {
 }
 
 #[test]
-fn assert_that_sprite_with_earlier_name_comes_before_sprite_with_later_name() {
+fn given_sprites_with_earlier_and_later_name_when_they_are_ordered_then_sprite_with_earlier_name_comes_first()
+ {
     let current_sprite_left = Sprite {
         name: "ball".to_owned(),
         ..Sprite::default()

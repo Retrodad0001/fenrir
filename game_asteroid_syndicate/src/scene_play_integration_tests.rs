@@ -1,7 +1,7 @@
 use fenrir_utils::graphics::NO_TINT_COLOR;
 use fenrir_utils::math::{METER, convert_irect_to_frect};
 use fenrir_utils::test_helpers::{
-    calculate_rect_in_image_by_rect_projection, create_gpu_of_the_test,
+    Snapshot, calculate_rect_in_image_by_rect_projection, create_gpu_of_the_test,
     is_any_pixel_rect_different_from_background_by_difference,
     is_color_different_from_background_by_difference, read_pixel_image_by_place,
 };
@@ -24,6 +24,8 @@ use crate::test_helper::{
 };
 use crate::{draw, switch_to_scene_play, try_initialize};
 
+const BLACK_OUTSIDE_THE_CURVED_SCREEN: [u8; 4] = [0, 0, 0, 255];
+
 #[must_use]
 fn read_collider_of_asteroid_small_in_scene_play(
     current_scene: Option<&SceneKind>,
@@ -34,8 +36,17 @@ fn read_collider_of_asteroid_small_in_scene_play(
     }
 }
 
-#[test]
-fn render_test_assert_that_analog_effect_of_scene_play_reaches_output_render_target() {
+/// The output of a frame of the play scene drawn with its analog effect, and the rect of the
+/// asteroid small in it.
+struct AnalogFrameOfTest {
+    snapshot_output: Snapshot,
+    rect_of_the_asteroid_small: IRect,
+}
+
+/// Sets the game of the test up on the GPU, switches to the play scene and draws a frame with
+/// the analog effect.
+#[must_use]
+fn draw_analog_frame_of_test() -> Option<AnalogFrameOfTest> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -46,9 +57,7 @@ fn render_test_assert_that_analog_effect_of_scene_play_reaches_output_render_tar
         )
     });
     assert!(game_initialized, "the game of the test is set up");
-    let Some(gpu) = gpu_of_the_test.as_ref() else {
-        return;
-    };
+    let gpu = gpu_of_the_test.as_ref()?;
 
     switch_to_scene_play(&mut game.current_scene, game.settings);
     let collider_of_the_asteroid_small =
@@ -57,9 +66,7 @@ fn render_test_assert_that_analog_effect_of_scene_play_reaches_output_render_tar
         collider_of_the_asteroid_small.is_some(),
         "the world of the test is in the play scene"
     );
-    let Some(collider_of_the_asteroid_small) = collider_of_the_asteroid_small else {
-        return;
-    };
+    let collider_of_the_asteroid_small = collider_of_the_asteroid_small?;
 
     const CURRENT_SECONDS: f32 = 2.0;
     draw(&mut game, CURRENT_SECONDS);
@@ -70,29 +77,7 @@ fn render_test_assert_that_analog_effect_of_scene_play_reaches_output_render_tar
         gpu,
     );
     assert!(snapshot_output.is_some(), "the output texture is read back");
-    let snapshot_output = snapshot_output.unwrap_or_default();
-
-    const CURRENT_CORNER_OF_THE_OUTPUT: IVec2 = IVec2::new(0, 0);
-    let corner_of_the_output = read_pixel_image_by_place(
-        &snapshot_output.pixels,
-        snapshot_output.size,
-        CURRENT_CORNER_OF_THE_OUTPUT,
-    );
-
-    const CURRENT_BLACK_OUTSIDE_THE_CURVED_SCREEN: [u8; 4] = [0, 0, 0, 255];
-    const CURRENT_DIFFERENCE_FROM_BLACK_AT_LEAST: i32 = 1;
-    let corner_is_outside_the_curved_screen = !is_color_different_from_background_by_difference(
-        corner_of_the_output,
-        CURRENT_BLACK_OUTSIDE_THE_CURVED_SCREEN,
-        CURRENT_DIFFERENCE_FROM_BLACK_AT_LEAST,
-    );
-
-    const EXPECTED_CORNER_IS_OUTSIDE_THE_CURVED_SCREEN: bool = true;
-    assert_eq!(
-        corner_is_outside_the_curved_screen, EXPECTED_CORNER_IS_OUTSIDE_THE_CURVED_SCREEN,
-        "that the corner pixel {corner_of_the_output:?} of the output render target is the black outside the curved screen of the analog pass, where the frame target holds the frame clear color {:?}, should be {EXPECTED_CORNER_IS_OUTSIDE_THE_CURVED_SCREEN}, it is {corner_is_outside_the_curved_screen}",
-        game.render_configuration.frame_clear_color
-    );
+    let snapshot_output = snapshot_output?;
 
     let rect_of_the_asteroid_small = calculate_rect_in_image_by_rect_projection(
         calculate_place_on_screen(
@@ -102,25 +87,67 @@ fn render_test_assert_that_analog_effect_of_scene_play_reaches_output_render_tar
         snapshot_output.size,
         game.render_configuration.projection_size,
     );
+    Some(AnalogFrameOfTest {
+        snapshot_output,
+        rect_of_the_asteroid_small,
+    })
+}
+
+#[test]
+fn render_given_play_scene_has_analog_effect_when_frame_is_drawn_then_corner_of_output_texture_is_black_outside_curved_screen()
+ {
+    let Some(analog_frame) = draw_analog_frame_of_test() else {
+        return;
+    };
+
+    const CURRENT_CORNER_OF_THE_OUTPUT: IVec2 = IVec2::new(0, 0);
+    let corner_of_the_output = read_pixel_image_by_place(
+        &analog_frame.snapshot_output.pixels,
+        analog_frame.snapshot_output.size,
+        CURRENT_CORNER_OF_THE_OUTPUT,
+    );
+
+    const CURRENT_DIFFERENCE_FROM_BLACK_AT_LEAST: i32 = 1;
+    let corner_is_outside_the_curved_screen = !is_color_different_from_background_by_difference(
+        corner_of_the_output,
+        BLACK_OUTSIDE_THE_CURVED_SCREEN,
+        CURRENT_DIFFERENCE_FROM_BLACK_AT_LEAST,
+    );
+
+    const EXPECTED_CORNER_IS_OUTSIDE_THE_CURVED_SCREEN: bool = true;
+    assert_eq!(
+        corner_is_outside_the_curved_screen, EXPECTED_CORNER_IS_OUTSIDE_THE_CURVED_SCREEN,
+        "that the corner pixel {corner_of_the_output:?} of the output texture is the black outside the curved screen of the analog pass should be {EXPECTED_CORNER_IS_OUTSIDE_THE_CURVED_SCREEN}, it is {corner_is_outside_the_curved_screen}"
+    );
+}
+
+#[test]
+fn render_given_play_scene_has_analog_effect_when_frame_is_drawn_then_asteroid_small_reaches_its_rect_of_output_texture()
+ {
+    let Some(analog_frame) = draw_analog_frame_of_test() else {
+        return;
+    };
 
     const CURRENT_DIFFERENCE_OF_THE_PICTURE_AT_LEAST: i32 = 64;
     let asteroid_small_reached_output = is_any_pixel_rect_different_from_background_by_difference(
-        &snapshot_output.pixels,
-        snapshot_output.size,
-        rect_of_the_asteroid_small,
-        CURRENT_BLACK_OUTSIDE_THE_CURVED_SCREEN,
+        &analog_frame.snapshot_output.pixels,
+        analog_frame.snapshot_output.size,
+        analog_frame.rect_of_the_asteroid_small,
+        BLACK_OUTSIDE_THE_CURVED_SCREEN,
         CURRENT_DIFFERENCE_OF_THE_PICTURE_AT_LEAST,
     );
 
     const EXPECTED_ASTEROID_SMALL_REACHED_OUTPUT: bool = true;
     assert_eq!(
         asteroid_small_reached_output, EXPECTED_ASTEROID_SMALL_REACHED_OUTPUT,
-        "that the analog pass drew the asteroid small of the frame target into its rect {rect_of_the_asteroid_small:?} of the output render target should be {EXPECTED_ASTEROID_SMALL_REACHED_OUTPUT}, it is {asteroid_small_reached_output}"
+        "that the analog pass drew the asteroid small of the frame target into its rect {:?} of the output texture should be {EXPECTED_ASTEROID_SMALL_REACHED_OUTPUT}, it is {asteroid_small_reached_output}",
+        analog_frame.rect_of_the_asteroid_small
     );
 }
 
 #[test]
-fn render_test_assert_that_asteroid_small_of_scene_play_reaches_output_render_target() {
+fn render_given_play_scene_has_analog_effect_turned_off_when_frame_is_drawn_then_asteroid_small_reaches_output_texture()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -177,14 +204,37 @@ fn render_test_assert_that_asteroid_small_of_scene_play_reaches_output_render_ta
     );
 }
 
-#[test]
+const DIFFERENCE_OF_THE_ATLAS_SPRITE_AT_LEAST: i32 = 8;
+const WIDTH_OF_THE_BANDS: i32 = 4;
+
+/// The output of a play frame that holds only the atlas sprite `AsteroidSmall0`, the rect the
+/// sprite is expected in, and the area of the bands around that rect.
+struct AtlasSpriteFrameOfTest {
+    snapshot_output: Snapshot,
+    background: [u8; 4],
+    expected_rect_on_the_output: IRect,
+    area_of_the_bands: IRect,
+}
+
+/// An edge of the expected rect of the atlas sprite, with a band outside it.
+#[derive(Debug, Clone, Copy)]
+enum EdgeOfTheBand {
+    Left,
+    Top,
+    Right,
+    Bottom,
+}
+
+/// Sets the game of the test up on the GPU, places the atlas sprite `AsteroidSmall0` under a
+/// zoomed camera and draws a play frame without the analog effect.
+#[must_use]
 #[expect(clippy::too_many_lines, reason = "same steps as the Odin test")]
 #[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     reason = "same casts as the Odin test, on whole pixels of the projection"
 )]
-fn render_test_assert_that_every_atlas_sprite_of_scene_play_reaches_output_render_target() {
+fn draw_atlas_sprite_asteroid_small_0_of_test() -> Option<AtlasSpriteFrameOfTest> {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -195,9 +245,7 @@ fn render_test_assert_that_every_atlas_sprite_of_scene_play_reaches_output_rende
         )
     });
     assert!(game_initialized, "the game of the test is set up");
-    let Some(gpu) = gpu_of_the_test.as_ref() else {
-        return;
-    };
+    let gpu = gpu_of_the_test.as_ref()?;
 
     switch_to_scene_play(&mut game.current_scene, game.settings);
     let in_the_play_scene = matches!(game.current_scene, Some(SceneKind::Play(_)));
@@ -265,7 +313,7 @@ fn render_test_assert_that_every_atlas_sprite_of_scene_play_reaches_output_rende
         gpu,
     );
     assert!(snapshot_output.is_some(), "the output texture is read back");
-    let snapshot_output = snapshot_output.unwrap_or_default();
+    let snapshot_output = snapshot_output?;
 
     let background = read_background_of_snapshot(&snapshot_output);
     let scale_of_the_output = Vec2::new(
@@ -295,8 +343,7 @@ fn render_test_assert_that_every_atlas_sprite_of_scene_play_reaches_output_rende
     );
 
     const CURRENT_DISTANCE_OF_THE_BANDS: i32 = 2;
-    const CURRENT_WIDTH_OF_THE_BANDS: i32 = 4;
-    let reach_of_the_bands: i32 = CURRENT_DISTANCE_OF_THE_BANDS + CURRENT_WIDTH_OF_THE_BANDS;
+    let reach_of_the_bands: i32 = CURRENT_DISTANCE_OF_THE_BANDS + WIDTH_OF_THE_BANDS;
     let area_of_the_bands = IRect::new(
         expected_rect_on_the_output.x - reach_of_the_bands,
         expected_rect_on_the_output.y - reach_of_the_bands,
@@ -307,81 +354,111 @@ fn render_test_assert_that_every_atlas_sprite_of_scene_play_reaches_output_rende
         && area_of_the_bands.y >= 0
         && area_of_the_bands.x + area_of_the_bands.w <= snapshot_output.size.x
         && area_of_the_bands.y + area_of_the_bands.h <= snapshot_output.size.y;
-
-    const EXPECTED_AREA_INSIDE_THE_OUTPUT: bool = true;
-    assert_eq!(
-        area_inside_the_output, EXPECTED_AREA_INSIDE_THE_OUTPUT,
-        "that the expected rect {expected_rect_on_the_output:?} of the atlas sprite AsteroidSmall0 with its bands lies inside the output render target of {} should be {EXPECTED_AREA_INSIDE_THE_OUTPUT}, it is {area_inside_the_output}",
+    assert!(
+        area_inside_the_output,
+        "the expected rect {expected_rect_on_the_output:?} of the atlas sprite AsteroidSmall0 with its bands lies inside the output texture of {}",
         snapshot_output.size
     );
 
-    const CURRENT_DIFFERENCE_AT_LEAST: i32 = 8;
-    let atlas_sprite_reached_output = is_any_pixel_rect_different_from_background_by_difference(
-        &snapshot_output.pixels,
-        snapshot_output.size,
-        expected_rect_on_the_output,
+    Some(AtlasSpriteFrameOfTest {
+        snapshot_output,
         background,
-        CURRENT_DIFFERENCE_AT_LEAST,
+        expected_rect_on_the_output,
+        area_of_the_bands,
+    })
+}
+
+/// Tells whether the atlas sprite reached the band outside the given edge of its expected rect.
+#[must_use]
+fn is_band_outside_edge_reached(
+    atlas_sprite_frame: &AtlasSpriteFrameOfTest,
+    edge_of_the_band: EdgeOfTheBand,
+) -> bool {
+    let area = atlas_sprite_frame.area_of_the_bands;
+    let band = match edge_of_the_band {
+        EdgeOfTheBand::Left => IRect::new(area.x, area.y, WIDTH_OF_THE_BANDS, area.h),
+        EdgeOfTheBand::Top => IRect::new(area.x, area.y, area.w, WIDTH_OF_THE_BANDS),
+        EdgeOfTheBand::Right => IRect::new(
+            area.x + area.w - WIDTH_OF_THE_BANDS,
+            area.y,
+            WIDTH_OF_THE_BANDS,
+            area.h,
+        ),
+        EdgeOfTheBand::Bottom => IRect::new(
+            area.x,
+            area.y + area.h - WIDTH_OF_THE_BANDS,
+            area.w,
+            WIDTH_OF_THE_BANDS,
+        ),
+    };
+    is_any_pixel_rect_different_from_background_by_difference(
+        &atlas_sprite_frame.snapshot_output.pixels,
+        atlas_sprite_frame.snapshot_output.size,
+        band,
+        atlas_sprite_frame.background,
+        DIFFERENCE_OF_THE_ATLAS_SPRITE_AT_LEAST,
+    )
+}
+
+/// Draws the atlas sprite of the test and asserts that it does not reach the band outside the
+/// given edge of its expected rect.
+fn assert_band_outside_edge_is_not_reached(edge_of_the_band: EdgeOfTheBand) {
+    let Some(atlas_sprite_frame) = draw_atlas_sprite_asteroid_small_0_of_test() else {
+        return;
+    };
+    let atlas_sprite_reached_band =
+        is_band_outside_edge_reached(&atlas_sprite_frame, edge_of_the_band);
+
+    const EXPECTED_ATLAS_SPRITE_REACHED_BAND: bool = false;
+    assert_eq!(
+        atlas_sprite_reached_band, EXPECTED_ATLAS_SPRITE_REACHED_BAND,
+        "that the atlas sprite AsteroidSmall0 reached the band outside the {edge_of_the_band:?} edge of its expected rect {:?} of the output texture should be {EXPECTED_ATLAS_SPRITE_REACHED_BAND}, it is {atlas_sprite_reached_band}",
+        atlas_sprite_frame.expected_rect_on_the_output
+    );
+}
+
+#[test]
+fn render_given_atlas_sprite_asteroid_small_0_stands_under_zoomed_camera_when_play_frame_is_drawn_then_atlas_sprite_reaches_its_expected_rect_of_output_texture()
+ {
+    let Some(atlas_sprite_frame) = draw_atlas_sprite_asteroid_small_0_of_test() else {
+        return;
+    };
+    let atlas_sprite_reached_output = is_any_pixel_rect_different_from_background_by_difference(
+        &atlas_sprite_frame.snapshot_output.pixels,
+        atlas_sprite_frame.snapshot_output.size,
+        atlas_sprite_frame.expected_rect_on_the_output,
+        atlas_sprite_frame.background,
+        DIFFERENCE_OF_THE_ATLAS_SPRITE_AT_LEAST,
     );
 
     const EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT: bool = true;
     assert_eq!(
         atlas_sprite_reached_output, EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT,
-        "that the atlas sprite AsteroidSmall0 of the play scene reached its expected rect {expected_rect_on_the_output:?} of the output render target should be {EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT}, it is {atlas_sprite_reached_output}"
+        "that the atlas sprite AsteroidSmall0 of the play scene reached its expected rect {:?} of the output texture should be {EXPECTED_ATLAS_SPRITE_REACHED_OUTPUT}, it is {atlas_sprite_reached_output}",
+        atlas_sprite_frame.expected_rect_on_the_output
     );
+}
 
-    let bands_outside_the_edges: [(IRect, &str); 4] = [
-        (
-            IRect::new(
-                area_of_the_bands.x,
-                area_of_the_bands.y,
-                CURRENT_WIDTH_OF_THE_BANDS,
-                area_of_the_bands.h,
-            ),
-            "left",
-        ),
-        (
-            IRect::new(
-                area_of_the_bands.x,
-                area_of_the_bands.y,
-                area_of_the_bands.w,
-                CURRENT_WIDTH_OF_THE_BANDS,
-            ),
-            "top",
-        ),
-        (
-            IRect::new(
-                area_of_the_bands.x + area_of_the_bands.w - CURRENT_WIDTH_OF_THE_BANDS,
-                area_of_the_bands.y,
-                CURRENT_WIDTH_OF_THE_BANDS,
-                area_of_the_bands.h,
-            ),
-            "right",
-        ),
-        (
-            IRect::new(
-                area_of_the_bands.x,
-                area_of_the_bands.y + area_of_the_bands.h - CURRENT_WIDTH_OF_THE_BANDS,
-                area_of_the_bands.w,
-                CURRENT_WIDTH_OF_THE_BANDS,
-            ),
-            "bottom",
-        ),
-    ];
+#[test]
+fn render_given_atlas_sprite_asteroid_small_0_stands_under_zoomed_camera_when_play_frame_is_drawn_then_atlas_sprite_does_not_reach_band_outside_left_edge()
+ {
+    assert_band_outside_edge_is_not_reached(EdgeOfTheBand::Left);
+}
 
-    for (band, edge_of_the_band) in bands_outside_the_edges {
-        let atlas_sprite_reached_band = is_any_pixel_rect_different_from_background_by_difference(
-            &snapshot_output.pixels,
-            snapshot_output.size,
-            band,
-            background,
-            CURRENT_DIFFERENCE_AT_LEAST,
-        );
+#[test]
+fn render_given_atlas_sprite_asteroid_small_0_stands_under_zoomed_camera_when_play_frame_is_drawn_then_atlas_sprite_does_not_reach_band_outside_top_edge()
+ {
+    assert_band_outside_edge_is_not_reached(EdgeOfTheBand::Top);
+}
 
-        const EXPECTED_ATLAS_SPRITE_REACHED_BAND: bool = false;
-        assert_eq!(
-            atlas_sprite_reached_band, EXPECTED_ATLAS_SPRITE_REACHED_BAND,
-            "that the atlas sprite AsteroidSmall0 reached the band {band:?} outside the {edge_of_the_band} edge of its expected rect {expected_rect_on_the_output:?} of the output render target should be {EXPECTED_ATLAS_SPRITE_REACHED_BAND}, it is {atlas_sprite_reached_band}"
-        );
-    }
+#[test]
+fn render_given_atlas_sprite_asteroid_small_0_stands_under_zoomed_camera_when_play_frame_is_drawn_then_atlas_sprite_does_not_reach_band_outside_right_edge()
+ {
+    assert_band_outside_edge_is_not_reached(EdgeOfTheBand::Right);
+}
+
+#[test]
+fn render_given_atlas_sprite_asteroid_small_0_stands_under_zoomed_camera_when_play_frame_is_drawn_then_atlas_sprite_does_not_reach_band_outside_bottom_edge()
+ {
+    assert_band_outside_edge_is_not_reached(EdgeOfTheBand::Bottom);
 }

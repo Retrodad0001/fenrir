@@ -8,7 +8,7 @@ use crate::math::METER;
 use crate::types::{FRect, ICircle, IRect};
 
 #[test]
-fn assert_that_a_point_inside_a_rect_collides_with_it() {
+fn given_point_inside_rect_when_collision_is_checked_then_they_collide() {
     const CURRENT_POINT: IVec2 = IVec2::new(METER, METER);
     const CURRENT_RECT: IRect = IRect {
         x: 0,
@@ -26,7 +26,7 @@ fn assert_that_a_point_inside_a_rect_collides_with_it() {
 }
 
 #[test]
-fn assert_that_circle_beyond_corner_of_rect_does_not_collide_with_it() {
+fn given_circle_beyond_corner_of_rect_when_collision_is_checked_then_they_do_not_collide() {
     const CURRENT_CIRCLE: ICircle = ICircle {
         center: IVec2::new(6 * METER, 4 * METER),
         radius: METER,
@@ -47,7 +47,7 @@ fn assert_that_circle_beyond_corner_of_rect_does_not_collide_with_it() {
 }
 
 #[test]
-fn assert_that_circle_reaching_into_rect_collides_with_it() {
+fn given_circle_reaching_into_rect_when_collision_is_checked_then_they_collide() {
     const CURRENT_CIRCLE: ICircle = ICircle {
         center: IVec2::new(5 * METER, METER),
         radius: 2 * METER,
@@ -68,7 +68,7 @@ fn assert_that_circle_reaching_into_rect_collides_with_it() {
 }
 
 #[test]
-fn assert_that_circle_whose_edge_touches_corner_of_rect_collides_with_it() {
+fn given_circle_whose_edge_touches_corner_of_rect_when_collision_is_checked_then_they_collide() {
     const CURRENT_CIRCLE: ICircle = ICircle {
         center: IVec2::new(7 * METER, 6 * METER),
         radius: 5 * METER,
@@ -89,7 +89,7 @@ fn assert_that_circle_whose_edge_touches_corner_of_rect_collides_with_it() {
 }
 
 #[test]
-fn assert_that_collision_rect_of_two_apart_rects_is_empty() {
+fn given_two_rects_apart_when_collision_rect_is_calculated_then_it_is_empty() {
     const CURRENT_RECT_1: IRect = IRect {
         x: 0,
         y: 0,
@@ -117,7 +117,7 @@ fn assert_that_collision_rect_of_two_apart_rects_is_empty() {
 }
 
 #[test]
-fn assert_that_collision_rect_of_two_overlapping_rects_is_their_overlap() {
+fn given_two_overlapping_rects_when_collision_rect_is_calculated_then_it_is_their_overlap() {
     const CURRENT_RECT_1: IRect = IRect {
         x: 0,
         y: 0,
@@ -145,7 +145,7 @@ fn assert_that_collision_rect_of_two_overlapping_rects_is_their_overlap() {
 }
 
 #[test]
-fn assert_that_draw_rect_beside_screen_rect_does_not_collide_with_it() {
+fn given_draw_rect_beside_screen_rect_when_collision_is_checked_then_they_do_not_collide() {
     const CURRENT_DRAW_RECT: FRect = FRect {
         x: 150.0,
         y: 10.0,
@@ -168,7 +168,7 @@ fn assert_that_draw_rect_beside_screen_rect_does_not_collide_with_it() {
 }
 
 #[test]
-fn assert_that_draw_rect_inside_screen_rect_collides_with_it() {
+fn given_draw_rect_inside_screen_rect_when_collision_is_checked_then_they_collide() {
     const CURRENT_DRAW_RECT: FRect = FRect {
         x: 10.0,
         y: 10.0,
@@ -191,7 +191,8 @@ fn assert_that_draw_rect_inside_screen_rect_collides_with_it() {
 }
 
 #[test]
-fn assert_that_draw_rect_touching_edge_of_screen_rect_does_not_collide_with_it() {
+fn given_draw_rect_touching_edge_of_screen_rect_when_collision_is_checked_then_they_do_not_collide()
+{
     const CURRENT_DRAW_RECT: FRect = FRect {
         x: 100.0,
         y: 10.0,
@@ -214,7 +215,7 @@ fn assert_that_draw_rect_touching_edge_of_screen_rect_does_not_collide_with_it()
 }
 
 #[test]
-fn assert_that_point_on_right_edge_of_rect_does_not_collide_with_it() {
+fn given_point_on_right_edge_of_rect_when_collision_is_checked_then_they_do_not_collide() {
     const CURRENT_POINT: IVec2 = IVec2::new(2 * METER, METER);
     const CURRENT_RECT: IRect = IRect {
         x: 0,
@@ -232,7 +233,7 @@ fn assert_that_point_on_right_edge_of_rect_does_not_collide_with_it() {
 }
 
 #[test]
-fn assert_that_point_on_top_left_corner_of_rect_collides_with_it() {
+fn given_point_on_top_left_corner_of_rect_when_collision_is_checked_then_they_collide() {
     const CURRENT_POINT: IVec2 = IVec2::new(METER, METER);
     const CURRENT_RECT: IRect = IRect {
         x: METER,
@@ -250,7 +251,7 @@ fn assert_that_point_on_top_left_corner_of_rect_collides_with_it() {
 }
 
 #[test]
-fn assert_that_two_overlapping_rects_collide() {
+fn given_two_overlapping_rects_when_collision_is_checked_then_they_collide() {
     const CURRENT_RECT_1: IRect = IRect {
         x: 0,
         y: 0,
@@ -273,7 +274,7 @@ fn assert_that_two_overlapping_rects_collide() {
 }
 
 #[test]
-fn assert_that_two_rects_that_only_touch_do_not_collide() {
+fn given_two_rects_that_only_touch_when_collision_is_checked_then_they_do_not_collide() {
     const CURRENT_RECT_1: IRect = IRect {
         x: 0,
         y: 0,

@@ -17,7 +17,7 @@ use crate::{
 };
 
 #[test]
-fn integration_assert_that_click_on_start_switches_to_scene_play_with_the_mouse() {
+fn render_given_main_menu_is_shown_when_mouse_clicks_on_start_then_game_switches_to_play_scene() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -72,7 +72,7 @@ fn integration_assert_that_click_on_start_switches_to_scene_play_with_the_mouse(
 }
 
 #[test]
-fn integration_assert_that_click_outside_start_stays_in_scene_main_menu_with_the_mouse() {
+fn render_given_main_menu_is_shown_when_mouse_clicks_outside_start_then_game_stays_in_main_menu() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -115,7 +115,7 @@ fn integration_assert_that_click_outside_start_stays_in_scene_main_menu_with_the
 }
 
 #[test]
-fn integration_assert_that_enter_switches_to_scene_play_with_keys() {
+fn render_given_main_menu_is_shown_when_enter_key_is_pressed_then_game_switches_to_play_scene() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -150,7 +150,8 @@ fn integration_assert_that_enter_switches_to_scene_play_with_keys() {
 }
 
 #[test]
-fn integration_assert_that_numpad_enter_switches_to_scene_play_with_keys() {
+fn render_given_main_menu_is_shown_when_numpad_enter_key_is_pressed_then_game_switches_to_play_scene()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {
@@ -185,7 +186,7 @@ fn integration_assert_that_numpad_enter_switches_to_scene_play_with_keys() {
 }
 
 #[test]
-fn integration_assert_that_escape_requests_quit_with_keys() {
+fn render_given_main_menu_is_shown_when_escape_key_is_pressed_then_game_requests_to_quit() {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {

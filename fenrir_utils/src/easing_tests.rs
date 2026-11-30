@@ -2,7 +2,7 @@ use super::calculate_ease_in_out_quad_progress;
 use crate::math::FIXED_POINT_ONE;
 
 #[test]
-fn assert_that_ease_in_out_quad_half_progress_is_half() {
+fn given_half_progress_when_ease_in_out_quad_is_applied_then_result_is_half() {
     const CURRENT_PROGRESS: i32 = FIXED_POINT_ONE / 2;
     let eased = calculate_ease_in_out_quad_progress(CURRENT_PROGRESS);
 
@@ -14,7 +14,7 @@ fn assert_that_ease_in_out_quad_half_progress_is_half() {
 }
 
 #[test]
-fn assert_that_ease_in_out_quad_of_full_progress_is_fixed_point_one() {
+fn given_full_progress_when_ease_in_out_quad_is_applied_then_result_is_fixed_point_one() {
     const CURRENT_PROGRESS: i32 = FIXED_POINT_ONE;
     let eased = calculate_ease_in_out_quad_progress(CURRENT_PROGRESS);
 

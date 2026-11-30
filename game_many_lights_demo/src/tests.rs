@@ -10,7 +10,8 @@ use crate::test_helper::{build_input_with_commands, start_logging_of_test};
 use crate::{try_set_up_demo, update_controls_frame};
 
 #[test]
-fn integration_assert_that_window_resized_command_rebuilds_render_targets_at_its_size() {
+fn render_given_demo_is_set_up_on_gpu_when_window_is_resized_to_640_by_360_then_frame_size_is_640_by_360()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     start_logging_of_test();

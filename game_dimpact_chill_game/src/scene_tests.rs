@@ -181,7 +181,8 @@ fn walk_onto_door_beside_player(game: &mut GameInfo<'_>) -> bool {
 }
 
 #[test]
-fn scene_assert_that_door_of_last_level_requests_music_stop() {
+fn scene_given_player_stands_next_to_door_of_level_40_when_player_walks_onto_door_then_music_stop_is_requested()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -245,7 +246,8 @@ fn scene_assert_that_door_of_last_level_requests_music_stop() {
 }
 
 #[test]
-fn scene_assert_that_door_of_level_40_switches_to_game_won_scene() {
+fn scene_given_player_stands_next_to_door_of_level_40_when_player_walks_onto_door_then_world_is_in_game_won_scene()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -310,7 +312,7 @@ fn scene_assert_that_door_of_level_40_switches_to_game_won_scene() {
 }
 
 #[test]
-fn scene_assert_that_door_of_new_game_is_hidden() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_door_of_new_game_is_hidden() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -340,7 +342,8 @@ fn scene_assert_that_door_of_new_game_is_hidden() {
 }
 
 #[test]
-fn scene_assert_that_game_is_not_lost_in_game_won_scene() {
+fn scene_given_player_stands_next_to_door_of_level_40_when_player_walks_onto_door_then_game_is_not_lost()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -404,7 +407,7 @@ fn scene_assert_that_game_is_not_lost_in_game_won_scene() {
 }
 
 #[test]
-fn scene_assert_that_game_is_not_paused_after_yes_in_quit_question() {
+fn scene_given_quit_question_is_shown_when_player_chooses_yes_then_game_is_not_paused() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -459,7 +462,8 @@ fn scene_assert_that_game_is_not_paused_after_yes_in_quit_question() {
 }
 
 #[test]
-fn scene_assert_that_game_scene_is_left_after_door_of_level_40() {
+fn scene_given_player_stands_next_to_door_of_level_40_when_player_walks_onto_door_then_world_state_of_game_scene_is_not_held()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -524,7 +528,8 @@ fn scene_assert_that_game_scene_is_left_after_door_of_level_40() {
 }
 
 #[test]
-fn scene_assert_that_game_scene_is_left_after_yes_in_quit_question() {
+fn scene_given_quit_question_is_shown_when_player_chooses_yes_then_world_state_of_game_scene_is_not_held()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -580,7 +585,7 @@ fn scene_assert_that_game_scene_is_left_after_yes_in_quit_question() {
 }
 
 #[test]
-fn scene_assert_that_game_scene_starts_when_start_game_is_chosen() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_world_is_in_game_scene() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -602,7 +607,8 @@ fn scene_assert_that_game_scene_starts_when_start_game_is_chosen() {
 }
 
 #[test]
-fn scene_assert_that_game_won_scene_is_left_after_go_to_menu() {
+fn scene_given_game_won_scene_when_player_chooses_go_to_menu_then_world_state_of_game_won_scene_is_not_held()
+ {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -631,7 +637,7 @@ fn scene_assert_that_game_won_scene_is_left_after_go_to_menu() {
 }
 
 #[test]
-fn scene_assert_that_go_to_menu_does_not_request_quit() {
+fn scene_given_game_won_scene_when_player_chooses_go_to_menu_then_quit_is_not_requested() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -659,7 +665,7 @@ fn scene_assert_that_go_to_menu_does_not_request_quit() {
 }
 
 #[test]
-fn scene_assert_that_go_to_menu_switches_from_game_won_scene_to_startup_scene() {
+fn scene_given_game_won_scene_when_player_chooses_go_to_menu_then_world_is_in_startup_scene() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -688,7 +694,8 @@ fn scene_assert_that_go_to_menu_switches_from_game_won_scene_to_startup_scene() 
 }
 
 #[test]
-fn scene_assert_that_level_40_is_not_marked_won_in_game_won_scene() {
+fn scene_given_player_stands_next_to_door_of_level_40_when_player_walks_onto_door_then_level_40_is_not_marked_won()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -752,7 +759,8 @@ fn scene_assert_that_level_40_is_not_marked_won_in_game_won_scene() {
 }
 
 #[test]
-fn scene_assert_that_level_stays_40_in_game_won_scene() {
+fn scene_given_player_stands_next_to_door_of_level_40_when_player_walks_onto_door_then_level_stays_40()
+ {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -816,7 +824,7 @@ fn scene_assert_that_level_stays_40_in_game_won_scene() {
 }
 
 #[test]
-fn scene_assert_that_new_game_counts_3_lives_left() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_lives_left_are_3() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -837,7 +845,7 @@ fn scene_assert_that_new_game_counts_3_lives_left() {
 }
 
 #[test]
-fn scene_assert_that_new_game_counts_one_enemy_left() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_enemies_left_are_1() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -858,7 +866,7 @@ fn scene_assert_that_new_game_counts_one_enemy_left() {
 }
 
 #[test]
-fn scene_assert_that_new_game_is_not_lost() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_level_outcome_is_none() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -879,7 +887,7 @@ fn scene_assert_that_new_game_is_not_lost() {
 }
 
 #[test]
-fn scene_assert_that_new_game_is_not_paused() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_game_is_not_paused() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -900,7 +908,7 @@ fn scene_assert_that_new_game_is_not_paused() {
 }
 
 #[test]
-fn scene_assert_that_new_game_starts_at_level_1() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_level_is_1() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -921,7 +929,7 @@ fn scene_assert_that_new_game_starts_at_level_1() {
 }
 
 #[test]
-fn scene_assert_that_new_game_starts_with_level_of_13_by_9_cells() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_level_is_13_by_9_cells() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -951,7 +959,7 @@ fn scene_assert_that_new_game_starts_with_level_of_13_by_9_cells() {
 }
 
 #[test]
-fn scene_assert_that_new_game_starts_with_one_enemy() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_world_holds_1_enemy() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -981,7 +989,7 @@ fn scene_assert_that_new_game_starts_with_one_enemy() {
 }
 
 #[test]
-fn scene_assert_that_new_game_starts_without_bombs() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_world_holds_no_bomb() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -1011,7 +1019,8 @@ fn scene_assert_that_new_game_starts_without_bombs() {
 }
 
 #[test]
-fn scene_assert_that_no_enemy_spawns_inside_a_wall() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_no_enemy_stands_inside_a_pillar_or_standing_wall()
+ {
     let mut game_settings = SETTINGS_AT_START;
     game_settings.enemies_per_level = i32::try_from(ENEMIES_PER_LEVEL_MAX).unwrap_or_default();
     let mut game = GameInfo::default();
@@ -1083,7 +1092,7 @@ fn scene_assert_that_no_enemy_spawns_inside_a_wall() {
 }
 
 #[test]
-fn scene_assert_that_no_enemy_spawns_on_another_enemy() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_no_enemy_stands_on_another_enemy() {
     let mut game_settings = SETTINGS_AT_START;
     game_settings.enemies_per_level = i32::try_from(ENEMIES_PER_LEVEL_MAX).unwrap_or_default();
     let mut game = GameInfo::default();
@@ -1131,7 +1140,7 @@ fn scene_assert_that_no_enemy_spawns_on_another_enemy() {
 }
 
 #[test]
-fn scene_assert_that_no_menu_choice_is_chosen_after_go_to_menu() {
+fn scene_given_game_won_scene_when_player_chooses_go_to_menu_then_no_menu_choice_is_chosen() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -1160,7 +1169,7 @@ fn scene_assert_that_no_menu_choice_is_chosen_after_go_to_menu() {
 }
 
 #[test]
-fn scene_assert_that_no_menu_choice_is_chosen_after_yes_in_quit_question() {
+fn scene_given_quit_question_is_shown_when_player_chooses_yes_then_no_menu_choice_is_chosen() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -1216,7 +1225,7 @@ fn scene_assert_that_no_menu_choice_is_chosen_after_yes_in_quit_question() {
 }
 
 #[test]
-fn scene_assert_that_player_of_new_game_has_3_lives() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_player_has_3_lives() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -1246,7 +1255,7 @@ fn scene_assert_that_player_of_new_game_has_3_lives() {
 }
 
 #[test]
-fn scene_assert_that_player_of_new_game_starts_on_start_cell() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_player_stands_on_start_cell() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -1281,7 +1290,7 @@ fn scene_assert_that_player_of_new_game_starts_on_start_cell() {
 }
 
 #[test]
-fn scene_assert_that_quit_question_closes_after_yes() {
+fn scene_given_quit_question_is_shown_when_player_chooses_yes_then_quit_question_closes() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -1336,7 +1345,7 @@ fn scene_assert_that_quit_question_closes_after_yes() {
 }
 
 #[test]
-fn scene_assert_that_start_game_is_marked_after_go_to_menu() {
+fn scene_given_game_won_scene_when_player_chooses_go_to_menu_then_start_game_is_marked() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -1365,7 +1374,7 @@ fn scene_assert_that_start_game_is_marked_after_go_to_menu() {
 }
 
 #[test]
-fn scene_assert_that_start_game_stays_chosen_in_game_scene() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_menu_choice_stays_chosen() {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -1387,7 +1396,8 @@ fn scene_assert_that_start_game_stays_chosen_in_game_scene() {
 }
 
 #[test]
-fn scene_assert_that_startup_scene_is_left_when_start_game_is_chosen() {
+fn scene_given_startup_scene_when_start_game_is_chosen_then_world_state_of_startup_scene_is_not_held()
+ {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -1409,7 +1419,7 @@ fn scene_assert_that_startup_scene_is_left_when_start_game_is_chosen() {
 }
 
 #[test]
-fn scene_assert_that_yes_in_quit_question_does_not_request_quit() {
+fn scene_given_quit_question_is_shown_when_player_chooses_yes_then_quit_is_not_requested() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -1464,7 +1474,7 @@ fn scene_assert_that_yes_in_quit_question_does_not_request_quit() {
 }
 
 #[test]
-fn scene_assert_that_yes_in_quit_question_requests_music_stop() {
+fn scene_given_quit_question_is_shown_when_player_chooses_yes_then_music_stop_is_requested() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(
@@ -1519,7 +1529,7 @@ fn scene_assert_that_yes_in_quit_question_requests_music_stop() {
 }
 
 #[test]
-fn scene_assert_that_yes_in_quit_question_switches_from_game_scene_to_startup_scene() {
+fn scene_given_quit_question_is_shown_when_player_chooses_yes_then_world_is_in_startup_scene() {
     let game_settings = SETTINGS_AT_START;
     let mut game = GameInfo::default();
     setup_game(

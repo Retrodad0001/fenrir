@@ -9,9 +9,14 @@ use crate::core_game_settings::SETTINGS_AT_START;
 use crate::core_input::InputCommand;
 use crate::core_input_frame::{add_commands_of_the_pointer, append_commands_of_key_down};
 use crate::scenes::{read_world_state_of_game, switch_world_to_scene_of_startup};
-use crate::test_helper::{press_f12_twice_in_scene, run_frames_with_commands};
+use crate::test_helper::{
+    press_f12_twice_in_scene, run_a_frame_with_debug_interface, run_frames_with_commands,
+};
 use crate::view::CAMERA_ZOOM_AT_THE_START;
 use crate::{MenuChoiceKind, read_of_menu_choice_kind, setup_game};
+
+/// The menu item that is marked before the click outside the menu items.
+const MENU_CHOICE_BEFORE_THE_CLICK_OUTSIDE: MenuChoiceKind = MenuChoiceKind::StartGame;
 
 /// Sets up a game in the startup scene with the menu items one above the other, start game on
 /// top and quit below it.
@@ -91,7 +96,8 @@ fn run_a_tick_with_a_key(game: &mut GameInfo<'_>, key: KeyCode) {
 }
 
 #[test]
-fn scene_assert_that_f12_hides_debug_interface_in_scene_startup() {
+fn scene_given_debug_interface_is_shown_in_startup_scene_when_f12_is_pressed_then_debug_interface_is_hidden()
+ {
     let mut game = GameInfo::default();
     setup_game(
         &mut game,
@@ -113,7 +119,7 @@ fn scene_assert_that_f12_hides_debug_interface_in_scene_startup() {
 }
 
 #[test]
-fn scene_assert_that_down_marks_quit_in_scene_startup_with_keys() {
+fn scene_given_start_game_is_marked_when_select_down_is_pressed_then_quit_is_marked() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -137,7 +143,7 @@ fn scene_assert_that_down_marks_quit_in_scene_startup_with_keys() {
 }
 
 #[test]
-fn scene_assert_that_up_from_start_game_wraps_to_quit_in_scene_startup_with_keys() {
+fn scene_given_start_game_is_marked_when_select_up_is_pressed_then_marked_item_wraps_to_quit() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -161,7 +167,7 @@ fn scene_assert_that_up_from_start_game_wraps_to_quit_in_scene_startup_with_keys
 }
 
 #[test]
-fn scene_assert_that_choose_with_quit_marked_requests_quit_in_scene_startup_with_keys() {
+fn scene_given_quit_is_marked_when_choose_is_pressed_then_quit_is_requested() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -186,7 +192,7 @@ fn scene_assert_that_choose_with_quit_marked_requests_quit_in_scene_startup_with
 }
 
 #[test]
-fn scene_assert_that_pointer_over_quit_marks_quit_in_scene_startup_with_the_mouse() {
+fn scene_given_start_game_is_marked_when_pointer_moves_over_quit_then_quit_is_marked() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -207,7 +213,7 @@ fn scene_assert_that_pointer_over_quit_marks_quit_in_scene_startup_with_the_mous
 }
 
 #[test]
-fn scene_assert_that_pointer_over_start_game_marks_start_game_in_scene_startup_with_the_mouse() {
+fn scene_given_quit_is_marked_when_pointer_moves_over_start_game_then_start_game_is_marked() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -228,7 +234,7 @@ fn scene_assert_that_pointer_over_start_game_marks_start_game_in_scene_startup_w
 }
 
 #[test]
-fn scene_assert_that_click_on_start_game_starts_game_scene_in_scene_startup_with_the_mouse() {
+fn scene_given_quit_is_marked_when_start_game_is_clicked_then_world_is_in_game_scene() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -249,7 +255,7 @@ fn scene_assert_that_click_on_start_game_starts_game_scene_in_scene_startup_with
 }
 
 #[test]
-fn scene_assert_that_click_on_quit_requests_quit_in_scene_startup_with_the_mouse() {
+fn scene_given_start_game_is_marked_when_quit_is_clicked_then_quit_is_requested() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -270,13 +276,23 @@ fn scene_assert_that_click_on_quit_requests_quit_in_scene_startup_with_the_mouse
     );
 }
 
-#[test]
-fn scene_assert_that_click_outside_menu_items_does_nothing_in_scene_startup_with_the_mouse() {
+/// The menu of the startup scene after a click.
+struct MenuAfterTheClick {
+    /// The marked menu item.
+    choice: MenuChoiceKind,
+    /// Whether the marked menu item is chosen.
+    chosen: bool,
+}
+
+/// Sets up a game in the startup scene with start game marked and clicks outside the menu items.
+///
+/// Returns the menu after the click.
+#[must_use]
+fn click_outside_the_menu_items_with_start_game_marked() -> MenuAfterTheClick {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
-    const CURRENT_MENU_CHOICE: MenuChoiceKind = MenuChoiceKind::StartGame;
-    game.menu_choice = CURRENT_MENU_CHOICE;
+    game.menu_choice = MENU_CHOICE_BEFORE_THE_CLICK_OUTSIDE;
 
     const CURRENT_POINTER_OUTSIDE_THE_MENU_ITEMS: IVec2 = IVec2::new(10, 10);
     const CURRENT_MOUSE_CLICKED: bool = true;
@@ -286,17 +302,66 @@ fn scene_assert_that_click_outside_menu_items_does_nothing_in_scene_startup_with
         CURRENT_MOUSE_CLICKED,
     );
 
-    let menu_after_the_click = (game.menu_choice, game.menu_chosen);
+    MenuAfterTheClick {
+        choice: game.menu_choice,
+        chosen: game.menu_chosen,
+    }
+}
 
-    const EXPECTED_MENU_AFTER_THE_CLICK: (MenuChoiceKind, bool) = (CURRENT_MENU_CHOICE, false);
+#[test]
+fn scene_given_start_game_is_marked_when_click_lands_outside_menu_items_then_start_game_stays_marked()
+ {
+    let menu_after_the_click = click_outside_the_menu_items_with_start_game_marked();
+
+    const EXPECTED_MENU_CHOICE: MenuChoiceKind = MENU_CHOICE_BEFORE_THE_CLICK_OUTSIDE;
     assert_eq!(
-        menu_after_the_click, EXPECTED_MENU_AFTER_THE_CLICK,
-        "the marked menu item and whether it is chosen after a click at {CURRENT_POINTER_OUTSIDE_THE_MENU_ITEMS} outside the menu items should be {EXPECTED_MENU_AFTER_THE_CLICK:?}, they are {menu_after_the_click:?}"
+        menu_after_the_click.choice, EXPECTED_MENU_CHOICE,
+        "the marked menu item after a click outside the menu items should be {EXPECTED_MENU_CHOICE:?}, it is {:?}",
+        menu_after_the_click.choice
     );
 }
 
 #[test]
-fn scene_assert_that_enter_chooses_the_marked_item_in_scene_startup_with_keys() {
+fn scene_given_start_game_is_marked_when_click_lands_outside_menu_items_then_no_menu_item_is_chosen()
+ {
+    let menu_after_the_click = click_outside_the_menu_items_with_start_game_marked();
+
+    const EXPECTED_CHOSEN: bool = false;
+    assert_eq!(
+        menu_after_the_click.chosen, EXPECTED_CHOSEN,
+        "that a menu item is chosen after a click outside the menu items should be {EXPECTED_CHOSEN}, it is {}",
+        menu_after_the_click.chosen
+    );
+}
+
+#[test]
+fn scene_given_startup_scene_without_debug_interface_when_f12_is_pressed_then_debug_interface_is_shown()
+ {
+    let mut game = GameInfo::default();
+    setup_game(
+        &mut game,
+        SETTINGS_AT_START,
+        Camera2D::new(IVec2::new(0, 0), CAMERA_ZOOM_AT_THE_START),
+    );
+    switch_world_to_scene_of_startup(&mut game.current_scene);
+    assert!(
+        !game.debug_enabled,
+        "the debug interface of the STARTUP scene is hidden before F12"
+    );
+
+    const CURRENT_F12_PRESSED: bool = true;
+    run_a_frame_with_debug_interface(&mut game, CURRENT_F12_PRESSED, 0, IVec2::new(0, 0));
+
+    const EXPECTED_THE_INTERFACE_IS_SHOWN: bool = true;
+    assert_eq!(
+        game.debug_enabled, EXPECTED_THE_INTERFACE_IS_SHOWN,
+        "that F12 shows the debug interface in the STARTUP scene should be {EXPECTED_THE_INTERFACE_IS_SHOWN}, it is {}",
+        game.debug_enabled
+    );
+}
+
+#[test]
+fn scene_given_quit_is_marked_when_enter_is_pressed_then_quit_is_requested() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -317,7 +382,7 @@ fn scene_assert_that_enter_chooses_the_marked_item_in_scene_startup_with_keys() 
 }
 
 #[test]
-fn scene_assert_that_numpad_enter_chooses_the_marked_item_in_scene_startup_with_keys() {
+fn scene_given_quit_is_marked_when_numpad_enter_is_pressed_then_quit_is_requested() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -338,7 +403,7 @@ fn scene_assert_that_numpad_enter_chooses_the_marked_item_in_scene_startup_with_
 }
 
 #[test]
-fn scene_assert_that_space_chooses_the_marked_item_in_scene_startup_with_keys() {
+fn scene_given_quit_is_marked_when_space_is_pressed_then_quit_is_requested() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -359,7 +424,7 @@ fn scene_assert_that_space_chooses_the_marked_item_in_scene_startup_with_keys() 
 }
 
 #[test]
-fn scene_assert_that_arrow_down_marks_the_next_item_in_scene_startup_with_keys() {
+fn scene_given_start_game_is_marked_when_arrow_down_is_pressed_then_quit_is_marked() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -379,7 +444,7 @@ fn scene_assert_that_arrow_down_marks_the_next_item_in_scene_startup_with_keys()
 }
 
 #[test]
-fn scene_assert_that_s_marks_the_next_item_in_scene_startup_with_keys() {
+fn scene_given_start_game_is_marked_when_s_is_pressed_then_quit_is_marked() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -399,7 +464,7 @@ fn scene_assert_that_s_marks_the_next_item_in_scene_startup_with_keys() {
 }
 
 #[test]
-fn scene_assert_that_arrow_up_marks_the_previous_item_in_scene_startup_with_keys() {
+fn scene_given_quit_is_marked_when_arrow_up_is_pressed_then_start_game_is_marked() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 
@@ -419,7 +484,7 @@ fn scene_assert_that_arrow_up_marks_the_previous_item_in_scene_startup_with_keys
 }
 
 #[test]
-fn scene_assert_that_w_marks_the_previous_item_in_scene_startup_with_keys() {
+fn scene_given_quit_is_marked_when_w_is_pressed_then_start_game_is_marked() {
     let mut game = GameInfo::default();
     set_up_game_in_scene_startup(&mut game);
 

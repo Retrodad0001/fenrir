@@ -1,7 +1,7 @@
 use super::FRect;
 
 #[test]
-fn assert_that_created_frect_holds_place_and_size_it_was_given() {
+fn given_place_and_size_when_frect_is_created_then_it_holds_them() {
     const CURRENT_X: f32 = 1.5;
     const CURRENT_Y: f32 = -2.5;
     const CURRENT_W: f32 = 3.25;
@@ -22,7 +22,7 @@ fn assert_that_created_frect_holds_place_and_size_it_was_given() {
 
 #[test]
 #[should_panic(expected = "the size of a rect is -2 by 3, which is negative")]
-fn assert_that_frect_with_negative_width_stops_on_assert() {
+fn given_negative_width_when_frect_is_created_then_it_stops_on_assert() {
     const CURRENT_W: f32 = -2.0;
     let _frect = FRect::new(0.0, 0.0, CURRENT_W, 3.0);
 }

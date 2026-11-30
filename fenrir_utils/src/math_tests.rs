@@ -8,7 +8,7 @@ use super::{
 use crate::types::{Camera2D, FRect, IRect};
 
 #[test]
-fn assert_that_an_irect_converts_to_an_frect_in_unit_it_was_given() {
+fn given_irect_when_it_is_converted_to_frect_then_frect_is_in_unit_given() {
     const CURRENT_IRECT: IRect = IRect {
         x: METER,
         y: 2 * METER,
@@ -30,7 +30,8 @@ fn assert_that_an_irect_converts_to_an_frect_in_unit_it_was_given() {
 }
 
 #[test]
-fn assert_that_camera_matrix_moves_corner_to_origin_and_scales_by_zoom() {
+fn given_camera_with_corner_and_zoom_when_its_matrix_is_made_then_matrix_moves_corner_to_origin_scaled_by_zoom()
+ {
     const CURRENT_CAMERA: Camera2D = Camera2D {
         corner: IVec2::new(10, 20),
         zoom_factor: 2.0,
@@ -48,7 +49,7 @@ fn assert_that_camera_matrix_moves_corner_to_origin_and_scales_by_zoom() {
 }
 
 #[test]
-fn assert_that_camera_without_zoom_gives_no_screen_rect() {
+fn given_camera_without_zoom_when_screen_rect_is_calculated_then_no_screen_rect_is_given() {
     const CURRENT_CAMERA: Camera2D = Camera2D {
         corner: IVec2::new(10, 20),
         zoom_factor: 0.0,
@@ -64,7 +65,7 @@ fn assert_that_camera_without_zoom_gives_no_screen_rect() {
 }
 
 #[test]
-fn assert_that_cell_under_a_collider_is_cell_under_its_center() {
+fn given_collider_when_cell_under_it_is_calculated_then_it_is_cell_under_its_center() {
     const CURRENT_TILE_SIZE: i32 = METER;
     const CURRENT_COLLIDER: IRect = IRect {
         x: 2 * CURRENT_TILE_SIZE,
@@ -82,7 +83,7 @@ fn assert_that_cell_under_a_collider_is_cell_under_its_center() {
 }
 
 #[test]
-fn assert_that_cell_under_collider_inside_first_tile_is_first_cell() {
+fn given_collider_inside_first_tile_when_cell_under_it_is_calculated_then_it_is_first_cell() {
     const CURRENT_TILE_SIZE: i32 = METER;
     const CURRENT_COLLIDER: IRect = IRect {
         x: 0,
@@ -100,7 +101,7 @@ fn assert_that_cell_under_collider_inside_first_tile_is_first_cell() {
 }
 
 #[test]
-fn assert_that_center_of_a_collider_lies_halfway_along_its_width_and_its_height() {
+fn given_collider_when_its_center_is_calculated_then_it_lies_halfway_along_width_and_height() {
     const CURRENT_COLLIDER: IRect = IRect {
         x: METER,
         y: 2 * METER,
@@ -117,7 +118,7 @@ fn assert_that_center_of_a_collider_lies_halfway_along_its_width_and_its_height(
 }
 
 #[test]
-fn assert_that_center_of_collider_without_size_is_its_corner() {
+fn given_collider_without_size_when_its_center_is_calculated_then_it_is_its_corner() {
     const CURRENT_COLLIDER: IRect = IRect {
         x: 3 * METER,
         y: 5 * METER,
@@ -134,7 +135,7 @@ fn assert_that_center_of_collider_without_size_is_its_corner() {
 }
 
 #[test]
-fn assert_that_center_of_frect_is_middle_of_its_sides() {
+fn given_frect_when_its_center_is_calculated_then_it_is_middle_of_its_sides() {
     const CURRENT_FRECT: FRect = FRect {
         x: 2.0,
         y: 4.0,
@@ -151,7 +152,7 @@ fn assert_that_center_of_frect_is_middle_of_its_sides() {
 }
 
 #[test]
-fn assert_that_center_of_frect_without_size_is_its_corner() {
+fn given_frect_without_size_when_its_center_is_calculated_then_it_is_its_corner() {
     const CURRENT_FRECT: FRect = FRect {
         x: 3.0,
         y: 4.0,
@@ -168,7 +169,7 @@ fn assert_that_center_of_frect_without_size_is_its_corner() {
 }
 
 #[test]
-fn assert_that_distance_per_tick_is_speed_divided_by_ticks_per_second() {
+fn given_speed_when_distance_per_tick_is_calculated_then_it_is_speed_divided_by_ticks_per_second() {
     const CURRENT_SPEED: i32 = 3 * METER;
     let distance_per_tick = calculate_distance_per_tick(CURRENT_SPEED);
 
@@ -180,7 +181,7 @@ fn assert_that_distance_per_tick_is_speed_divided_by_ticks_per_second() {
 }
 
 #[test]
-fn assert_that_irect_without_size_converts_to_frect_without_size() {
+fn given_irect_without_size_when_it_is_converted_to_frect_then_frect_has_no_size() {
     const CURRENT_IRECT: IRect = IRect {
         x: 2 * METER,
         y: 3 * METER,
@@ -202,7 +203,8 @@ fn assert_that_irect_without_size_converts_to_frect_without_size() {
 }
 
 #[test]
-fn assert_that_screen_position_converts_to_world_place_of_camera() {
+fn given_camera_with_zoom_when_screen_position_is_converted_to_world_then_it_is_world_place_shown_there()
+ {
     const CURRENT_CAMERA: Camera2D = Camera2D {
         corner: IVec2::new(10, 20),
         zoom_factor: 2.0,
@@ -223,7 +225,8 @@ fn assert_that_screen_position_converts_to_world_place_of_camera() {
 }
 
 #[test]
-fn assert_that_screen_position_gives_no_world_place_for_camera_without_zoom() {
+fn given_camera_without_zoom_when_screen_position_is_converted_to_world_then_no_world_place_is_given()
+ {
     const CURRENT_CAMERA: Camera2D = Camera2D {
         corner: IVec2::new(10, 20),
         zoom_factor: 0.0,
@@ -239,7 +242,8 @@ fn assert_that_screen_position_gives_no_world_place_for_camera_without_zoom() {
 }
 
 #[test]
-fn assert_that_screen_rect_in_world_starts_at_corner_the_camera_looks_at() {
+fn given_camera_with_zoom_when_screen_rect_in_world_is_calculated_then_it_starts_at_corner_camera_looks_at()
+ {
     const CURRENT_CAMERA: Camera2D = Camera2D {
         corner: IVec2::new(10, 20),
         zoom_factor: 2.0,
@@ -265,7 +269,8 @@ fn assert_that_screen_rect_in_world_starts_at_corner_the_camera_looks_at() {
 }
 
 #[test]
-fn assert_that_world_place_converts_to_screen_position_of_camera() {
+fn given_camera_with_zoom_when_world_place_is_converted_to_screen_then_it_is_screen_position_of_that_place()
+ {
     const CURRENT_CAMERA: Camera2D = Camera2D {
         corner: IVec2::new(10, 20),
         zoom_factor: 2.0,

@@ -21,7 +21,7 @@ fn start_gpu_device_of_test() -> Option<Gpu> {
 }
 
 #[test]
-fn integration_assert_that_bytes_are_uploaded_to_gpu_buffer_once() {
+fn render_given_gpu_buffer_when_bytes_are_uploaded_once_then_upload_succeeds() {
     let gpu_of_the_test = start_gpu_device_of_test();
     let Some(gpu) = gpu_of_the_test.as_ref() else {
         return;
@@ -54,7 +54,7 @@ fn integration_assert_that_bytes_are_uploaded_to_gpu_buffer_once() {
 }
 
 #[test]
-fn integration_assert_that_color_target_texture_is_created_on_gpu() {
+fn render_given_gpu_when_color_target_texture_is_created_then_texture_exists() {
     let gpu_of_the_test = start_gpu_device_of_test();
     let Some(gpu) = gpu_of_the_test.as_ref() else {
         return;
@@ -75,7 +75,8 @@ fn integration_assert_that_color_target_texture_is_created_on_gpu() {
 }
 
 #[test]
-fn assert_that_instance_buffer_grows_to_the_size_of_a_list_larger_than_twice_its_capacity() {
+fn given_list_larger_than_twice_capacity_when_instance_buffer_grows_then_capacity_is_size_of_list()
+{
     const CURRENT_CAPACITY: u32 = 0;
     const CURRENT_SIZE_NEEDED: u32 = 192;
     let capacity_grown = calculate_grown_capacity(CURRENT_CAPACITY, CURRENT_SIZE_NEEDED);
@@ -88,7 +89,7 @@ fn assert_that_instance_buffer_grows_to_the_size_of_a_list_larger_than_twice_its
 }
 
 #[test]
-fn assert_that_instance_buffer_grows_to_twice_its_capacity_when_that_holds_the_list() {
+fn given_list_within_twice_capacity_when_instance_buffer_grows_then_capacity_is_twice_capacity() {
     const CURRENT_CAPACITY: u32 = 640;
     const CURRENT_SIZE_NEEDED: u32 = 704;
     let capacity_grown = calculate_grown_capacity(CURRENT_CAPACITY, CURRENT_SIZE_NEEDED);
@@ -101,7 +102,7 @@ fn assert_that_instance_buffer_grows_to_twice_its_capacity_when_that_holds_the_l
 }
 
 #[test]
-fn assert_that_properties_with_debug_name_are_created() {
+fn given_debug_name_when_properties_are_created_then_properties_exist() {
     let properties_created = create_properties_with_debug_name("utils test name").is_some();
 
     const EXPECTED_PROPERTIES_CREATED: bool = true;
@@ -112,7 +113,7 @@ fn assert_that_properties_with_debug_name_are_created() {
 }
 
 #[test]
-fn integration_assert_that_quad_geometry_is_created_on_gpu() {
+fn render_given_gpu_when_quad_geometry_is_created_then_quad_is_on_gpu() {
     let gpu_of_the_test = start_gpu_device_of_test();
     let Some(gpu) = gpu_of_the_test.as_ref() else {
         return;
@@ -128,7 +129,7 @@ fn integration_assert_that_quad_geometry_is_created_on_gpu() {
 }
 
 #[test]
-fn assert_that_sprite_instance_from_page_holds_texture_rect_in_its_layer() {
+fn given_page_in_layer_when_sprite_instance_is_made_then_it_holds_texture_rect_of_page_in_layer() {
     const CURRENT_ATLAS_INDEX: u32 = 1;
     const CURRENT_DESTINATION: FRect = FRect {
         x: 10.0,
@@ -173,7 +174,7 @@ fn assert_that_sprite_instance_from_page_holds_texture_rect_in_its_layer() {
 }
 
 #[test]
-fn assert_that_sprite_instance_of_layer_without_size_has_texture_rect_without_size() {
+fn given_layer_without_size_when_sprite_instance_is_made_then_texture_rect_has_no_size() {
     const CURRENT_LAYER_SIZE: IVec2 = IVec2::new(0, 0);
     let sprite_instance = create_sprite_instance_from_page(
         FRect::new(64.0, 32.0, 16.0, 8.0),
@@ -193,7 +194,8 @@ fn assert_that_sprite_instance_of_layer_without_size_has_texture_rect_without_si
 }
 
 #[test]
-fn assert_that_sprite_vertex_layout_holds_only_locations_its_shader_reads() {
+fn given_shader_reading_two_locations_when_sprite_vertex_layout_is_made_then_it_holds_only_those_locations()
+ {
     const CURRENT_VERTEX_INPUTS: SpriteVertexInputs = SpriteVertexInputs::from_locations(&[0, 6]);
     let sprite_vertex_layout = create_sprite_vertex_layout(CURRENT_VERTEX_INPUTS);
     let attributes = sprite_vertex_layout.attributes;
@@ -219,7 +221,8 @@ fn assert_that_sprite_vertex_layout_holds_only_locations_its_shader_reads() {
 }
 
 #[test]
-fn assert_that_sprite_vertex_layout_steps_instances_by_whole_sprite_instance() {
+fn given_shader_reading_every_location_when_sprite_vertex_layout_is_made_then_instance_slot_steps_one_sprite_instance()
+ {
     let sprite_vertex_layout =
         create_sprite_vertex_layout(SpriteVertexInputs::from_locations(&[0, 1, 2, 3, 4, 5, 6]));
     let description_instances = usize::try_from(SPRITE_INSTANCE_BUFFER_SLOT)
@@ -245,7 +248,8 @@ fn assert_that_sprite_vertex_layout_steps_instances_by_whole_sprite_instance() {
 }
 
 #[test]
-fn integration_assert_that_upload_grows_empty_instance_buffer_to_size_of_list() {
+fn render_given_empty_instance_buffer_when_three_sprite_instances_are_uploaded_then_buffer_holds_them_on_gpu()
+ {
     let gpu_of_the_test = start_gpu_device_of_test();
     let Some(gpu) = gpu_of_the_test.as_ref() else {
         return;

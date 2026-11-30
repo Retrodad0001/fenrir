@@ -61,7 +61,8 @@ const fn calculate_paddle_y_after_one_ramp_tick(speed_y: i32) -> i32 {
 }
 
 #[test]
-fn scene_assert_that_ai_bloom_fades_after_ball_hits_ai_paddle() {
+fn scene_given_ball_moves_toward_ai_paddle_when_ball_hits_ai_paddle_then_ai_bloom_fades_two_ticks_after_the_hit()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -128,7 +129,8 @@ fn scene_assert_that_ai_bloom_fades_after_ball_hits_ai_paddle() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_brakes_when_ball_moves_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_moves_below_it_then_ai_paddle_brakes_to_zero_velocity()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -225,7 +227,8 @@ fn scene_assert_that_ai_paddle_brakes_when_ball_moves_below_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_does_not_bloom_when_ball_hits_player_paddle() {
+fn scene_given_ball_moves_toward_player_paddle_when_ball_hits_player_paddle_then_ai_paddle_does_not_bloom()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -295,7 +298,8 @@ fn scene_assert_that_ai_paddle_does_not_bloom_when_ball_hits_player_paddle() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_gains_downward_velocity_when_ball_stays_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_stays_below_it_for_two_ticks_then_ai_paddle_gains_downward_velocity()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -395,7 +399,7 @@ fn scene_assert_that_ai_paddle_gains_downward_velocity_when_ball_stays_below_it(
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_gains_upward_velocity_when_ball_is_above_it() {
+fn scene_given_ball_is_above_ai_paddle_when_a_tick_runs_then_ai_paddle_gains_upward_velocity() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -471,7 +475,8 @@ fn scene_assert_that_ai_paddle_gains_upward_velocity_when_ball_is_above_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_has_speed_of_second_level_after_level_rises() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_ai_paddle_has_speed_of_second_level()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -545,7 +550,7 @@ fn scene_assert_that_ai_paddle_has_speed_of_second_level_after_level_rises() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_keeps_its_speed_when_ball_is_above_it() {
+fn scene_given_ball_is_above_ai_paddle_when_a_tick_runs_then_ai_paddle_keeps_its_speed() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -618,7 +623,8 @@ fn scene_assert_that_ai_paddle_keeps_its_speed_when_ball_is_above_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_keeps_its_speed_when_ball_moves_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_moves_below_it_then_ai_paddle_keeps_its_speed()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -715,7 +721,8 @@ fn scene_assert_that_ai_paddle_keeps_its_speed_when_ball_moves_below_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_keeps_its_speed_when_ball_stays_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_stays_below_it_for_two_ticks_then_ai_paddle_keeps_its_speed()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -812,7 +819,8 @@ fn scene_assert_that_ai_paddle_keeps_its_speed_when_ball_stays_below_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_moves_down_toward_served_ball_at_second_level() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_ai_paddle_moves_down_toward_served_ball_at_speed_of_second_level()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -893,7 +901,8 @@ fn scene_assert_that_ai_paddle_moves_down_toward_served_ball_at_second_level() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_moves_down_when_ball_stays_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_stays_below_it_for_two_ticks_then_ai_paddle_moves_down_back_to_its_start_height()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -995,7 +1004,8 @@ fn scene_assert_that_ai_paddle_moves_down_when_ball_stays_below_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_moves_faster_at_second_level() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_ai_paddle_gains_velocity_of_second_level()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1072,7 +1082,7 @@ fn scene_assert_that_ai_paddle_moves_faster_at_second_level() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_moves_up_when_ball_is_above_it() {
+fn scene_given_ball_is_above_ai_paddle_when_a_tick_runs_then_ai_paddle_moves_up() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1152,7 +1162,8 @@ fn scene_assert_that_ai_paddle_moves_up_when_ball_is_above_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_never_moves_faster_than_its_maximum_speed() {
+fn scene_given_level_is_999_and_player_needs_one_more_win_when_player_wins_then_ai_paddle_speed_stays_at_its_maximum()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1229,7 +1240,8 @@ fn scene_assert_that_ai_paddle_never_moves_faster_than_its_maximum_speed() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_ramp_falls_to_0_when_ball_moves_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_moves_below_it_then_ai_paddle_ramp_falls_to_0()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1326,7 +1338,8 @@ fn scene_assert_that_ai_paddle_ramp_falls_to_0_when_ball_moves_below_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_ramps_up_at_second_level() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_ai_paddle_ramps_up_one_tick()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1399,7 +1412,7 @@ fn scene_assert_that_ai_paddle_ramps_up_at_second_level() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_ramps_up_when_ball_is_above_it() {
+fn scene_given_ball_is_above_ai_paddle_when_a_tick_runs_then_ai_paddle_ramps_up_one_tick() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1471,7 +1484,8 @@ fn scene_assert_that_ai_paddle_ramps_up_when_ball_is_above_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_ramps_up_when_ball_stays_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_stays_below_it_for_two_ticks_then_ai_paddle_ramps_up_one_tick()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1567,7 +1581,7 @@ fn scene_assert_that_ai_paddle_ramps_up_when_ball_stays_below_it() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_stands_still_while_game_is_lost() {
+fn scene_given_game_is_lost_when_five_ticks_run_then_ai_paddle_stays_where_it_is() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1616,7 +1630,8 @@ fn scene_assert_that_ai_paddle_stands_still_while_game_is_lost() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_stays_where_it_brakes_when_ball_moves_below_it() {
+fn scene_given_ai_paddle_moves_up_toward_ball_above_it_when_ball_moves_below_it_then_ai_paddle_stays_where_it_brakes()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1720,7 +1735,8 @@ fn scene_assert_that_ai_paddle_stays_where_it_brakes_when_ball_moves_below_it() 
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_stops_at_bottom_of_field() {
+fn scene_given_ball_stands_still_at_bottom_of_field_when_ai_paddle_follows_it_for_five_seconds_then_ai_paddle_stops_at_bottom_of_field()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1800,7 +1816,8 @@ fn scene_assert_that_ai_paddle_stops_at_bottom_of_field() {
 }
 
 #[test]
-fn scene_assert_that_ai_paddle_stops_at_top_of_field() {
+fn scene_given_ball_stands_still_at_top_of_field_when_ai_paddle_follows_it_for_five_seconds_then_ai_paddle_stops_at_top_of_field()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1880,7 +1897,8 @@ fn scene_assert_that_ai_paddle_stops_at_top_of_field() {
 }
 
 #[test]
-fn scene_assert_that_ball_bounces_off_ai_paddle_to_the_left() {
+fn scene_given_ball_moves_right_toward_ai_paddle_when_ball_hits_ai_paddle_then_ball_bounces_to_the_left()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -1948,7 +1966,8 @@ fn scene_assert_that_ball_bounces_off_ai_paddle_to_the_left() {
 }
 
 #[test]
-fn scene_assert_that_ball_bounces_off_lower_collider_in_correct_direction() {
+fn scene_given_ball_moves_down_near_wall_below_when_ball_hits_lower_collider_then_ball_bounces_up()
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2006,7 +2025,8 @@ fn scene_assert_that_ball_bounces_off_lower_collider_in_correct_direction() {
 }
 
 #[test]
-fn scene_assert_that_ball_bounces_off_player_paddle_to_the_right() {
+fn scene_given_ball_moves_left_toward_player_paddle_when_ball_hits_player_paddle_then_ball_bounces_to_the_right()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2077,7 +2097,8 @@ fn scene_assert_that_ball_bounces_off_player_paddle_to_the_right() {
 }
 
 #[test]
-fn scene_assert_that_ball_bounces_off_upper_collider_in_correct_direction() {
+fn scene_given_ball_moves_up_near_wall_above_when_ball_hits_upper_collider_then_ball_bounces_down()
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2135,7 +2156,7 @@ fn scene_assert_that_ball_bounces_off_upper_collider_in_correct_direction() {
 }
 
 #[test]
-fn scene_assert_that_ball_hitting_ai_paddle_starts_no_shake() {
+fn scene_given_ball_moves_toward_ai_paddle_when_ball_hits_ai_paddle_then_no_shake_starts() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2202,7 +2223,8 @@ fn scene_assert_that_ball_hitting_ai_paddle_starts_no_shake() {
 }
 
 #[test]
-fn scene_assert_that_ball_is_served_from_center_after_goal() {
+fn scene_given_ball_is_behind_ai_when_player_scores_a_goal_then_ball_is_served_from_center_of_field()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2253,7 +2275,8 @@ fn scene_assert_that_ball_is_served_from_center_after_goal() {
 }
 
 #[test]
-fn scene_assert_that_ball_keeps_its_speed_when_it_bounces_off_lower_collider() {
+fn scene_given_ball_moves_down_near_wall_below_when_ball_hits_lower_collider_then_ball_keeps_its_speed()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2312,7 +2335,8 @@ fn scene_assert_that_ball_keeps_its_speed_when_it_bounces_off_lower_collider() {
 }
 
 #[test]
-fn scene_assert_that_ball_keeps_its_speed_when_it_bounces_off_upper_collider() {
+fn scene_given_ball_moves_up_near_wall_above_when_ball_hits_upper_collider_then_ball_keeps_its_speed()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2371,7 +2395,8 @@ fn scene_assert_that_ball_keeps_its_speed_when_it_bounces_off_upper_collider() {
 }
 
 #[test]
-fn scene_assert_that_ball_reaches_lower_collider_in_tick_it_bounces_off_it() {
+fn scene_given_ball_moves_down_near_wall_below_when_ball_hits_lower_collider_then_ball_touches_lower_collider_in_the_tick_of_the_bounce()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2434,7 +2459,8 @@ fn scene_assert_that_ball_reaches_lower_collider_in_tick_it_bounces_off_it() {
 }
 
 #[test]
-fn scene_assert_that_ball_reaches_upper_collider_in_tick_it_bounces_off_it() {
+fn scene_given_ball_moves_up_near_wall_above_when_ball_hits_upper_collider_then_ball_touches_upper_collider_in_the_tick_of_the_bounce()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2497,7 +2523,7 @@ fn scene_assert_that_ball_reaches_upper_collider_in_tick_it_bounces_off_it() {
 }
 
 #[test]
-fn scene_assert_that_ball_stands_still_while_game_is_lost() {
+fn scene_given_game_is_lost_when_five_ticks_run_then_ball_stays_where_it_is() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2546,7 +2572,7 @@ fn scene_assert_that_ball_stands_still_while_game_is_lost() {
 }
 
 #[test]
-fn scene_assert_that_choosing_quit_game_after_lost_game_requests_quit() {
+fn scene_given_game_is_lost_when_quit_game_is_chosen_then_quit_is_requested() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2591,7 +2617,7 @@ fn scene_assert_that_choosing_quit_game_after_lost_game_requests_quit() {
 }
 
 #[test]
-fn scene_assert_that_choosing_start_game_after_lost_game_places_ai_paddle_at_start() {
+fn scene_given_game_is_lost_when_start_game_is_chosen_then_ai_paddle_is_at_start_after_collapse() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2645,7 +2671,8 @@ fn scene_assert_that_choosing_start_game_after_lost_game_places_ai_paddle_at_sta
 }
 
 #[test]
-fn scene_assert_that_choosing_start_game_after_lost_game_places_player_paddle_at_start() {
+fn scene_given_game_is_lost_when_start_game_is_chosen_then_player_paddle_is_at_start_after_collapse()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2698,8 +2725,12 @@ fn scene_assert_that_choosing_start_game_after_lost_game_places_player_paddle_at
     );
 }
 
-#[test]
-fn scene_assert_that_choosing_start_game_after_lost_game_restarts_progress_at_first_level() {
+/// Sets a game of a test up as a lost game with 2 wins and 3 goals of the ai below the lowest
+/// level, chooses start game and runs the collapse, and checks that the game scene starts
+/// again.
+#[must_use]
+fn choose_start_game_after_lost_game_with_2_wins_and_3_goals_of_ai_of_test()
+-> Option<GameInfo<'static>> {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2718,14 +2749,10 @@ fn scene_assert_that_choosing_start_game_after_lost_game_restarts_progress_at_fi
         game.settings.wall_thickness,
     );
 
-    if read_world_state_in_game_scene(
+    let _world_state_at_the_start = read_world_state_in_game_scene(
         &mut game.current_scene,
         "the world of the test starts in the game scene",
-    )
-    .is_none()
-    {
-        return;
-    }
+    )?;
 
     const CURRENT_WINS_OF_THE_LOST_GAME: i32 = 2;
     game.wins = CURRENT_WINS_OF_THE_LOST_GAME;
@@ -2738,40 +2765,97 @@ fn scene_assert_that_choosing_start_game_after_lost_game_restarts_progress_at_fi
     run_update_with_frames(&mut game, &[&[InputCommand::KeyChoose]]);
     run_update_with_commands(&mut game, &[], SCENE_GAME_COLLAPSE_TICKS.unsigned_abs());
 
-    if read_world_state_in_game_scene(
+    let _world_state_of_the_restarted_game = read_world_state_in_game_scene(
         &mut game.current_scene,
         "the game scene starts again after the collapse ends",
-    )
-    .is_none()
-    {
+    )?;
+
+    Some(game)
+}
+
+#[test]
+fn scene_given_game_is_lost_with_2_wins_and_3_goals_of_ai_when_start_game_is_chosen_then_status_is_playing_after_collapse()
+ {
+    let Some(game) = choose_start_game_after_lost_game_with_2_wins_and_3_goals_of_ai_of_test()
+    else {
         return;
-    }
+    };
 
     assert_eq!(
         game.status, EXPECTED_STATUS_AT_FIRST_LEVEL,
         "the status of the restarted game should be {EXPECTED_STATUS_AT_FIRST_LEVEL:?}, it is {:?}",
         game.status
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_2_wins_and_3_goals_of_ai_when_start_game_is_chosen_then_goals_of_ai_are_0_after_collapse()
+ {
+    let Some(game) = choose_start_game_after_lost_game_with_2_wins_and_3_goals_of_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.goals_ai, EXPECTED_GOALS_AI_AT_FIRST_LEVEL,
         "the goals of the ai of the restarted game should be {EXPECTED_GOALS_AI_AT_FIRST_LEVEL}, they are {}",
         game.goals_ai
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_2_wins_and_3_goals_of_ai_when_start_game_is_chosen_then_goals_of_player_are_0_after_collapse()
+ {
+    let Some(game) = choose_start_game_after_lost_game_with_2_wins_and_3_goals_of_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.goals_player, EXPECTED_GOALS_PLAYER_AT_FIRST_LEVEL,
         "the goals of the player of the restarted game should be {EXPECTED_GOALS_PLAYER_AT_FIRST_LEVEL}, they are {}",
         game.goals_player
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_2_wins_and_3_goals_of_ai_when_start_game_is_chosen_then_scorer_is_none_after_collapse()
+ {
+    let Some(game) = choose_start_game_after_lost_game_with_2_wins_and_3_goals_of_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.scorer, EXPECTED_SCORER_AT_FIRST_LEVEL,
         "the scorer of the restarted game should be {EXPECTED_SCORER_AT_FIRST_LEVEL:?}, it is {:?}",
         game.scorer
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_2_wins_and_3_goals_of_ai_when_start_game_is_chosen_then_level_is_first_level_after_collapse()
+ {
+    let Some(game) = choose_start_game_after_lost_game_with_2_wins_and_3_goals_of_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.level, EXPECTED_LEVEL_AT_FIRST_LEVEL,
         "the level of the restarted game should be {EXPECTED_LEVEL_AT_FIRST_LEVEL}, it is {}",
         game.level
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_2_wins_and_3_goals_of_ai_when_start_game_is_chosen_then_wins_are_0_after_collapse()
+ {
+    let Some(game) = choose_start_game_after_lost_game_with_2_wins_and_3_goals_of_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.wins, EXPECTED_WINS_AT_FIRST_LEVEL,
         "the wins of the restarted game should be {EXPECTED_WINS_AT_FIRST_LEVEL}, they are {}",
@@ -2780,7 +2864,8 @@ fn scene_assert_that_choosing_start_game_after_lost_game_restarts_progress_at_fi
 }
 
 #[test]
-fn scene_assert_that_choosing_start_game_after_lost_game_serves_ball_from_center() {
+fn scene_given_game_is_lost_when_start_game_is_chosen_then_ball_is_served_from_center_after_collapse()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2833,8 +2918,10 @@ fn scene_assert_that_choosing_start_game_after_lost_game_serves_ball_from_center
     );
 }
 
-#[test]
-fn scene_assert_that_escape_in_game_scene_requests_quit() {
+/// Sets a game of a test up in the game scene with the ball at the start moving right and
+/// down, and runs the frame of the escape key.
+#[must_use]
+fn press_escape_key_while_ball_moves_in_game_scene_of_test() -> Option<GameInfo<'static>> {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2853,12 +2940,10 @@ fn scene_assert_that_escape_in_game_scene_requests_quit() {
         game.settings.wall_thickness,
     );
 
-    let Some(world_state_at_the_start) = read_world_state_in_game_scene(
+    let world_state_at_the_start = read_world_state_in_game_scene(
         &mut game.current_scene,
         "the world of the test starts in the game scene",
-    ) else {
-        return;
-    };
+    )?;
 
     const CURRENT_DIRECTION_RIGHT_AND_DOWN: IVec2 = IVec2::new(1, 1);
     world_state_at_the_start.ball = Ball::new(
@@ -2876,12 +2961,29 @@ fn scene_assert_that_escape_in_game_scene_requests_quit() {
 
     run_update_with_frames(&mut game, &[&[InputCommand::QuitRequested]]);
 
+    Some(game)
+}
+
+#[test]
+fn scene_given_ball_moves_in_game_scene_when_escape_key_is_pressed_then_quit_is_requested() {
+    let Some(game) = press_escape_key_while_ball_moves_in_game_scene_of_test() else {
+        return;
+    };
+
     const EXPECTED_QUIT_REQUESTED: bool = true;
     assert_eq!(
         game.quit_requested, EXPECTED_QUIT_REQUESTED,
         "that quit is requested after the escape key in the game scene should be {EXPECTED_QUIT_REQUESTED}, it is {}",
         game.quit_requested
     );
+}
+
+#[test]
+fn scene_given_ball_moves_in_game_scene_when_escape_key_is_pressed_then_ball_stays_in_the_tick_of_the_escape_key()
+ {
+    let Some(mut game) = press_escape_key_while_ball_moves_in_game_scene_of_test() else {
+        return;
+    };
 
     let Some(world_state) = read_world_state_in_game_scene(
         &mut game.current_scene,
@@ -2902,7 +3004,7 @@ fn scene_assert_that_escape_in_game_scene_requests_quit() {
 }
 
 #[test]
-fn scene_assert_that_level_goes_below_lowest_level_when_ai_wins_at_lowest_level() {
+fn scene_given_level_is_lowest_level_when_ai_wins_then_level_goes_below_lowest_level() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -2957,7 +3059,7 @@ fn scene_assert_that_level_goes_below_lowest_level_when_ai_wins_at_lowest_level(
 }
 
 #[test]
-fn scene_assert_that_level_is_changed_when_game_is_lost() {
+fn scene_given_level_is_lowest_level_when_ai_wins_then_level_is_changed() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3015,7 +3117,8 @@ fn scene_assert_that_level_is_changed_when_game_is_lost() {
 }
 
 #[test]
-fn scene_assert_that_lost_game_still_shows_one_tick_before_collapse_ends() {
+fn scene_given_game_is_lost_when_start_game_is_chosen_then_game_is_still_lost_one_tick_before_collapse_ends()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3064,7 +3167,8 @@ fn scene_assert_that_lost_game_still_shows_one_tick_before_collapse_ends() {
 }
 
 #[test]
-fn scene_assert_that_no_sound_plays_when_ball_misses_player_paddle() {
+fn scene_given_ball_moves_left_above_player_paddle_when_ball_passes_player_paddle_then_no_sound_plays()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3130,7 +3234,7 @@ fn scene_assert_that_no_sound_plays_when_ball_misses_player_paddle() {
 }
 
 #[test]
-fn scene_assert_that_p_key_pauses_world_of_game_screen() {
+fn scene_given_ball_moves_in_game_scene_when_p_key_is_pressed_then_game_is_paused() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3193,7 +3297,8 @@ fn scene_assert_that_p_key_pauses_world_of_game_screen() {
 }
 
 #[test]
-fn scene_assert_that_p_key_stops_ball_while_paused() {
+fn scene_given_ball_moves_in_game_scene_when_p_key_is_pressed_then_ball_stays_while_game_is_paused()
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3257,7 +3362,8 @@ fn scene_assert_that_p_key_stops_ball_while_paused() {
 }
 
 #[test]
-fn scene_assert_that_paddle_hit_sound_plays_when_ball_hits_player_paddle() {
+fn scene_given_ball_moves_toward_player_paddle_when_ball_hits_player_paddle_then_paddle_hit_sound_of_player_plays()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3329,7 +3435,8 @@ fn scene_assert_that_paddle_hit_sound_plays_when_ball_hits_player_paddle() {
 }
 
 #[test]
-fn scene_assert_that_player_bloom_fades_after_ball_hits_player_paddle() {
+fn scene_given_ball_moves_toward_player_paddle_when_ball_hits_player_paddle_then_player_bloom_fades_two_ticks_after_the_hit()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3399,7 +3506,8 @@ fn scene_assert_that_player_bloom_fades_after_ball_hits_player_paddle() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_brakes_when_down_key_is_held_after_moving_up() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_then_player_paddle_brakes_to_zero_velocity()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3458,7 +3566,8 @@ fn scene_assert_that_player_paddle_brakes_when_down_key_is_held_after_moving_up(
 }
 
 #[test]
-fn scene_assert_that_player_paddle_does_not_bloom_when_ball_hits_ai_paddle() {
+fn scene_given_ball_moves_toward_ai_paddle_when_ball_hits_ai_paddle_then_player_paddle_does_not_bloom()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3525,7 +3634,8 @@ fn scene_assert_that_player_paddle_does_not_bloom_when_ball_hits_ai_paddle() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_gains_downward_velocity_when_down_key_is_held_twice() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_for_two_ticks_then_player_paddle_gains_downward_velocity()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3591,7 +3701,8 @@ fn scene_assert_that_player_paddle_gains_downward_velocity_when_down_key_is_held
 }
 
 #[test]
-fn scene_assert_that_player_paddle_gains_upward_velocity_when_up_key_is_held() {
+fn scene_given_player_paddle_stands_still_when_up_key_is_held_then_player_paddle_gains_upward_velocity()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3650,7 +3761,8 @@ fn scene_assert_that_player_paddle_gains_upward_velocity_when_up_key_is_held() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_has_correct_speed_when_level_starts() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_player_paddle_has_its_speed_at_the_new_level()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3724,7 +3836,7 @@ fn scene_assert_that_player_paddle_has_correct_speed_when_level_starts() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_keeps_its_speed_when_down_key_is_held_after_moving_up() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_then_player_paddle_keeps_its_speed() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3783,7 +3895,8 @@ fn scene_assert_that_player_paddle_keeps_its_speed_when_down_key_is_held_after_m
 }
 
 #[test]
-fn scene_assert_that_player_paddle_keeps_its_speed_when_down_key_is_held_twice() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_for_two_ticks_then_player_paddle_keeps_its_speed()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3846,7 +3959,7 @@ fn scene_assert_that_player_paddle_keeps_its_speed_when_down_key_is_held_twice()
 }
 
 #[test]
-fn scene_assert_that_player_paddle_keeps_its_speed_when_up_key_is_held() {
+fn scene_given_player_paddle_stands_still_when_up_key_is_held_then_player_paddle_keeps_its_speed() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3902,7 +4015,8 @@ fn scene_assert_that_player_paddle_keeps_its_speed_when_up_key_is_held() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_moves_down_when_down_key_is_held_twice() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_for_two_ticks_then_player_paddle_moves_down()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -3970,7 +4084,7 @@ fn scene_assert_that_player_paddle_moves_down_when_down_key_is_held_twice() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_moves_up_when_up_key_is_held() {
+fn scene_given_player_paddle_stands_still_when_up_key_is_held_then_player_paddle_moves_up() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4033,7 +4147,7 @@ fn scene_assert_that_player_paddle_moves_up_when_up_key_is_held() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_ramp_falls_to_0_when_down_key_is_held_after_moving_up() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_then_player_paddle_ramp_falls_to_0() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4092,7 +4206,8 @@ fn scene_assert_that_player_paddle_ramp_falls_to_0_when_down_key_is_held_after_m
 }
 
 #[test]
-fn scene_assert_that_player_paddle_ramp_stays_0_when_level_starts() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_player_paddle_ramp_stays_0()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4166,7 +4281,8 @@ fn scene_assert_that_player_paddle_ramp_stays_0_when_level_starts() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_ramps_up_when_down_key_is_held_twice() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_for_two_ticks_then_player_paddle_ramps_up_one_tick()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4228,7 +4344,8 @@ fn scene_assert_that_player_paddle_ramps_up_when_down_key_is_held_twice() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_ramps_up_when_up_key_is_held() {
+fn scene_given_player_paddle_stands_still_when_up_key_is_held_then_player_paddle_ramps_up_one_tick()
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4283,7 +4400,8 @@ fn scene_assert_that_player_paddle_ramps_up_when_up_key_is_held() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_stands_still_when_level_starts() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_player_paddle_stands_still()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4357,7 +4475,8 @@ fn scene_assert_that_player_paddle_stands_still_when_level_starts() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_stands_still_while_game_is_lost() {
+fn scene_given_game_is_lost_when_up_key_is_held_for_five_ticks_then_player_paddle_stays_where_it_is()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4410,7 +4529,8 @@ fn scene_assert_that_player_paddle_stands_still_while_game_is_lost() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_stays_in_place_when_level_starts() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_player_paddle_stays_at_its_start_place()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4489,7 +4609,8 @@ fn scene_assert_that_player_paddle_stays_in_place_when_level_starts() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_stays_where_it_brakes_when_down_key_is_held_after_moving_up() {
+fn scene_given_player_paddle_moves_up_when_down_key_is_held_then_player_paddle_stays_where_it_brakes()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4555,7 +4676,8 @@ fn scene_assert_that_player_paddle_stays_where_it_brakes_when_down_key_is_held_a
 }
 
 #[test]
-fn scene_assert_that_player_paddle_stops_at_bottom_of_field() {
+fn scene_given_player_paddle_stands_still_when_down_key_is_held_for_five_seconds_then_player_paddle_stops_at_bottom_of_field()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4621,7 +4743,8 @@ fn scene_assert_that_player_paddle_stops_at_bottom_of_field() {
 }
 
 #[test]
-fn scene_assert_that_player_paddle_stops_at_top_of_field() {
+fn scene_given_player_paddle_stands_still_when_up_key_is_held_for_five_seconds_then_player_paddle_stops_at_top_of_field()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4687,7 +4810,7 @@ fn scene_assert_that_player_paddle_stops_at_top_of_field() {
 }
 
 #[test]
-fn scene_assert_that_player_will_lose_when_level_is_below_lowest_level() {
+fn scene_given_level_is_lowest_level_when_ai_wins_then_game_is_lost() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4741,8 +4864,29 @@ fn scene_assert_that_player_will_lose_when_level_is_below_lowest_level() {
     );
 }
 
-#[test]
-fn scene_assert_that_progress_stays_while_game_is_lost() {
+/// A lost game of a test after five ticks, with its progress before them.
+struct LostGameAfterFiveTicksOfTest {
+    /// The game of the test after the five ticks.
+    game: GameInfo<'static>,
+    /// The status of the lost game before the ticks.
+    status_of_the_lost_game: GameStatusKind,
+    /// The goals of the ai of the lost game before the ticks.
+    goals_ai_of_the_lost_game: i32,
+    /// The goals of the player of the lost game before the ticks.
+    goals_player_of_the_lost_game: i32,
+    /// The scorer of the lost game before the ticks.
+    scorer_of_the_lost_game: ScorerKind,
+    /// The level of the lost game before the ticks.
+    level_of_the_lost_game: i32,
+    /// The wins of the lost game before the ticks.
+    wins_of_the_lost_game: i32,
+}
+
+/// Sets a game of a test up as a lost game below the lowest level with a still ball behind
+/// the ai, and runs five ticks.
+#[must_use]
+fn run_five_ticks_of_lost_game_with_ball_behind_ai_of_test() -> Option<LostGameAfterFiveTicksOfTest>
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4761,12 +4905,10 @@ fn scene_assert_that_progress_stays_while_game_is_lost() {
         game.settings.wall_thickness,
     );
 
-    let Some(world_state_of_the_lost_game) = read_world_state_in_game_scene(
+    let world_state_of_the_lost_game = read_world_state_in_game_scene(
         &mut game.current_scene,
         "the world of the test starts in the game scene",
-    ) else {
-        return;
-    };
+    )?;
 
     game.level = SETTINGS_AT_START.lowest_level - 1;
     game.status = GameStatusKind::Lost;
@@ -4793,10 +4935,30 @@ fn scene_assert_that_progress_stays_while_game_is_lost() {
     const CURRENT_STEPS_OF_THE_LOST_GAME: u32 = 5;
     run_update_with_commands(&mut game, &[], CURRENT_STEPS_OF_THE_LOST_GAME);
 
-    let Some(_) = read_world_state_in_game_scene(
+    let _world_state_after_the_ticks = read_world_state_in_game_scene(
         &mut game.current_scene,
         "the world is still in the game scene after the last frame",
-    ) else {
+    )?;
+
+    Some(LostGameAfterFiveTicksOfTest {
+        game,
+        status_of_the_lost_game,
+        goals_ai_of_the_lost_game,
+        goals_player_of_the_lost_game,
+        scorer_of_the_lost_game,
+        level_of_the_lost_game,
+        wins_of_the_lost_game,
+    })
+}
+
+#[test]
+fn scene_given_game_is_lost_with_ball_behind_ai_when_five_ticks_run_then_status_stays_lost() {
+    let Some(LostGameAfterFiveTicksOfTest {
+        game,
+        status_of_the_lost_game,
+        ..
+    }) = run_five_ticks_of_lost_game_with_ball_behind_ai_of_test()
+    else {
         return;
     };
 
@@ -4805,26 +4967,91 @@ fn scene_assert_that_progress_stays_while_game_is_lost() {
         "the status of the unpaused lost game with the ball behind the ai should stay {status_of_the_lost_game:?}, it is {:?}",
         game.status
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_ball_behind_ai_when_five_ticks_run_then_goals_of_ai_stay() {
+    let Some(LostGameAfterFiveTicksOfTest {
+        game,
+        goals_ai_of_the_lost_game,
+        ..
+    }) = run_five_ticks_of_lost_game_with_ball_behind_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.goals_ai, goals_ai_of_the_lost_game,
         "the goals of the ai of the unpaused lost game with the ball behind the ai should stay {goals_ai_of_the_lost_game}, they are {}",
         game.goals_ai
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_ball_behind_ai_when_five_ticks_run_then_goals_of_player_stay() {
+    let Some(LostGameAfterFiveTicksOfTest {
+        game,
+        goals_player_of_the_lost_game,
+        ..
+    }) = run_five_ticks_of_lost_game_with_ball_behind_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.goals_player, goals_player_of_the_lost_game,
         "the goals of the player of the unpaused lost game with the ball behind the ai should stay {goals_player_of_the_lost_game}, they are {}",
         game.goals_player
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_ball_behind_ai_when_five_ticks_run_then_scorer_stays() {
+    let Some(LostGameAfterFiveTicksOfTest {
+        game,
+        scorer_of_the_lost_game,
+        ..
+    }) = run_five_ticks_of_lost_game_with_ball_behind_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.scorer, scorer_of_the_lost_game,
         "the scorer of the unpaused lost game with the ball behind the ai should stay {scorer_of_the_lost_game:?}, it is {:?}",
         game.scorer
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_ball_behind_ai_when_five_ticks_run_then_level_stays() {
+    let Some(LostGameAfterFiveTicksOfTest {
+        game,
+        level_of_the_lost_game,
+        ..
+    }) = run_five_ticks_of_lost_game_with_ball_behind_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.level, level_of_the_lost_game,
         "the level of the unpaused lost game with the ball behind the ai should stay {level_of_the_lost_game}, it is {}",
         game.level
     );
+}
+
+#[test]
+fn scene_given_game_is_lost_with_ball_behind_ai_when_five_ticks_run_then_wins_stay() {
+    let Some(LostGameAfterFiveTicksOfTest {
+        game,
+        wins_of_the_lost_game,
+        ..
+    }) = run_five_ticks_of_lost_game_with_ball_behind_ai_of_test()
+    else {
+        return;
+    };
+
     assert_eq!(
         game.wins, wins_of_the_lost_game,
         "the wins of the unpaused lost game with the ball behind the ai should stay {wins_of_the_lost_game}, they are {}",
@@ -4833,7 +5060,7 @@ fn scene_assert_that_progress_stays_while_game_is_lost() {
 }
 
 #[test]
-fn scene_assert_that_second_p_key_continues_world_of_game_screen() {
+fn scene_given_game_is_paused_when_p_key_is_pressed_again_then_game_is_playing() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4897,7 +5124,7 @@ fn scene_assert_that_second_p_key_continues_world_of_game_screen() {
 }
 
 #[test]
-fn scene_assert_that_second_p_key_moves_ball_again() {
+fn scene_given_game_is_paused_when_p_key_is_pressed_again_then_ball_moves_again() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -4964,7 +5191,8 @@ fn scene_assert_that_second_p_key_moves_ball_again() {
 }
 
 #[test]
-fn scene_assert_that_serve_after_goal_follows_serve_rule_when_game_is_paused_and_continued() {
+fn scene_given_ball_is_behind_ai_when_p_key_is_pressed_twice_then_serve_after_the_goal_goes_to_the_left()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5022,7 +5250,8 @@ fn scene_assert_that_serve_after_goal_follows_serve_rule_when_game_is_paused_and
 }
 
 #[test]
-fn scene_assert_that_serve_direction_alternates_with_goals() {
+fn scene_given_ball_moves_left_after_the_first_serve_when_player_scores_again_then_second_serve_goes_to_the_right()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5083,7 +5312,8 @@ fn scene_assert_that_serve_direction_alternates_with_goals() {
 }
 
 #[test]
-fn scene_assert_that_shake_fades_after_ball_hits_player_paddle() {
+fn scene_given_ball_moves_toward_player_paddle_when_ball_hits_player_paddle_then_shake_fades_two_ticks_after_the_hit()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5153,7 +5383,7 @@ fn scene_assert_that_shake_fades_after_ball_hits_player_paddle() {
 }
 
 #[test]
-fn scene_assert_that_when_ai_wins_above_lowest_level_then_game_is_not_lost() {
+fn scene_given_level_is_one_above_lowest_level_when_ai_wins_then_game_is_not_lost() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5209,7 +5439,7 @@ fn scene_assert_that_when_ai_wins_above_lowest_level_then_game_is_not_lost() {
 }
 
 #[test]
-fn scene_assert_that_when_ai_wins_then_level_goes_1_level_down() {
+fn scene_given_level_is_one_above_lowest_level_when_ai_wins_then_level_goes_1_level_down() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5265,7 +5495,7 @@ fn scene_assert_that_when_ai_wins_then_level_goes_1_level_down() {
 }
 
 #[test]
-fn scene_assert_that_when_ai_wins_then_level_is_changed() {
+fn scene_given_level_is_one_above_lowest_level_when_ai_wins_then_level_is_changed() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5324,7 +5554,8 @@ fn scene_assert_that_when_ai_wins_then_level_is_changed() {
 }
 
 #[test]
-fn scene_assert_that_when_ai_wins_then_wins_reset_to_0() {
+fn scene_given_level_is_one_above_lowest_level_and_player_has_wins_when_ai_wins_then_wins_reset_to_0()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5380,7 +5611,7 @@ fn scene_assert_that_when_ai_wins_then_wins_reset_to_0() {
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_ai_then_ai_does_not_win() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_ai_then_ai_is_not_the_scorer() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5434,7 +5665,7 @@ fn scene_assert_that_when_ball_hits_collider_behind_ai_then_ai_does_not_win() {
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_ai_then_ai_scores_no_goal() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_ai_then_ai_scores_no_goal() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5488,7 +5719,7 @@ fn scene_assert_that_when_ball_hits_collider_behind_ai_then_ai_scores_no_goal() 
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_ai_then_player_scores_a_goal() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_ai_then_player_scores_a_goal() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5542,7 +5773,7 @@ fn scene_assert_that_when_ball_hits_collider_behind_ai_then_player_scores_a_goal
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_ai_then_player_wins() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_ai_then_player_is_the_scorer() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5596,7 +5827,7 @@ fn scene_assert_that_when_ball_hits_collider_behind_ai_then_player_wins() {
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_player_then_ai_scores_a_goal() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_player_then_ai_scores_a_goal() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5650,7 +5881,7 @@ fn scene_assert_that_when_ball_hits_collider_behind_player_then_ai_scores_a_goal
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_player_then_ai_wins() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_player_then_ai_is_the_scorer() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5704,7 +5935,8 @@ fn scene_assert_that_when_ball_hits_collider_behind_player_then_ai_wins() {
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_player_then_player_does_not_win() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_player_then_player_is_not_the_scorer()
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5758,7 +5990,7 @@ fn scene_assert_that_when_ball_hits_collider_behind_player_then_player_does_not_
 }
 
 #[test]
-fn scene_assert_that_when_ball_hits_collider_behind_player_then_player_scores_no_goal() {
+fn scene_given_game_is_playing_when_ball_hits_collider_behind_player_then_player_scores_no_goal() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5812,7 +6044,7 @@ fn scene_assert_that_when_ball_hits_collider_behind_player_then_player_scores_no
 }
 
 #[test]
-fn scene_assert_that_when_player_wins_3_times_then_game_is_not_lost() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_game_is_not_lost() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5867,7 +6099,8 @@ fn scene_assert_that_when_player_wins_3_times_then_game_is_not_lost() {
 }
 
 #[test]
-fn scene_assert_that_when_player_wins_3_times_then_level_goes_1_level_higher() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_level_goes_1_level_higher()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5922,7 +6155,7 @@ fn scene_assert_that_when_player_wins_3_times_then_level_goes_1_level_higher() {
 }
 
 #[test]
-fn scene_assert_that_when_player_wins_3_times_then_level_is_changed() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_level_is_changed() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -5980,7 +6213,7 @@ fn scene_assert_that_when_player_wins_3_times_then_level_is_changed() {
 }
 
 #[test]
-fn scene_assert_that_when_player_wins_3_times_then_wins_reset_to_0() {
+fn scene_given_player_needs_one_more_win_to_rise_a_level_when_player_wins_then_wins_reset_to_0() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;
@@ -6035,7 +6268,7 @@ fn scene_assert_that_when_player_wins_3_times_then_wins_reset_to_0() {
 }
 
 #[test]
-fn scene_assert_that_wins_stay_0_when_game_is_lost() {
+fn scene_given_level_is_lowest_level_when_ai_wins_then_wins_stay_0() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = IVec2::ZERO;

@@ -1,19 +1,14 @@
-use fenrir_utils::test_helpers::create_gpu_of_the_test;
-
 use crate::core_game_info::GameInfo;
 use crate::core_input::InputCommand;
-use crate::core_logging::stop_logging;
-use crate::core_rendering::{GraphicsKind, describe_render_configuration};
+use crate::core_rendering::describe_render_configuration;
 use crate::core_scenes::SceneKind;
-use crate::test_helper::{
-    read_world_state_of_game, run_update_with_commands, start_logging_of_test,
-};
-use crate::{setup_game, switch_world_to_scene_of_startup, try_set_up_demo};
+use crate::test_helper::{read_world_state_of_game, run_update_with_commands};
+use crate::{setup_game, switch_world_to_scene_of_startup};
 
 const CURRENT_START_CHOICES: usize = 1;
 
 #[test]
-fn scene_assert_that_camera_zooms_out_when_start_is_chosen() {
+fn scene_given_startup_scene_when_start_is_chosen_then_camera_zooms_out_to_0_75() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -33,15 +28,10 @@ fn scene_assert_that_camera_zooms_out_when_start_is_chosen() {
 }
 
 #[test]
-fn integration_assert_that_click_on_start_starts_game_scene() {
-    let gpu_of_the_test = create_gpu_of_the_test();
+fn scene_given_startup_scene_when_mouse_clicks_on_start_then_game_scene_starts() {
     let mut game = GameInfo::new(describe_render_configuration());
-    start_logging_of_test();
-
-    let demo_set_up = gpu_of_the_test
-        .as_ref()
-        .is_some_and(|gpu| try_set_up_demo(&mut game, GraphicsKind::Headless(gpu)));
-    assert!(demo_set_up, "the demo is set up");
+    setup_game(&mut game);
+    switch_world_to_scene_of_startup(&mut game.current_scene);
 
     run_update_with_commands(
         &mut game,
@@ -59,12 +49,10 @@ fn integration_assert_that_click_on_start_starts_game_scene() {
         in_the_game, EXPECTED_IN_THE_GAME,
         "that a click on the start item starts the game scene should be {EXPECTED_IN_THE_GAME}, it is {in_the_game}"
     );
-
-    stop_logging();
 }
 
 #[test]
-fn scene_assert_that_demo_is_not_paused_when_start_is_chosen() {
+fn scene_given_startup_scene_when_start_is_chosen_then_demo_is_not_paused() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -84,7 +72,8 @@ fn scene_assert_that_demo_is_not_paused_when_start_is_chosen() {
 }
 
 #[test]
-fn scene_assert_that_game_scene_starts_when_start_is_chosen() {
+fn scene_given_startup_scene_when_start_is_chosen_then_world_holds_game_scene_instead_of_startup_scene()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -114,7 +103,7 @@ fn scene_assert_that_game_scene_starts_when_start_is_chosen() {
 }
 
 #[test]
-fn scene_assert_that_new_world_holds_all_lights_when_start_is_chosen() {
+fn scene_given_startup_scene_when_start_is_chosen_then_new_world_holds_4000_lights() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);
@@ -140,7 +129,7 @@ fn scene_assert_that_new_world_holds_all_lights_when_start_is_chosen() {
 }
 
 #[test]
-fn scene_assert_that_new_world_holds_all_walls_when_start_is_chosen() {
+fn scene_given_startup_scene_when_start_is_chosen_then_new_world_holds_89_walls() {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
     switch_world_to_scene_of_startup(&mut game.current_scene);

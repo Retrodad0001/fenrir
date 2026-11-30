@@ -2,7 +2,7 @@ use super::{determine_rebuild_based_on_stamps, is_output_older_than_source};
 use crate::RebuildDecisionKind;
 
 #[test]
-fn assert_that_changed_sources_after_failed_rebuild_are_rebuilt() {
+fn given_sources_changed_after_failed_rebuild_when_rebuild_is_decided_then_shader_is_rebuilt() {
     const CURRENT_FAILED_SOURCE_NS: i64 = 5_000;
     const CURRENT_NEWEST_SOURCE_NS: i64 = 7_000;
     const CURRENT_OUTPUT_NS: i64 = 4_000;
@@ -20,7 +20,7 @@ fn assert_that_changed_sources_after_failed_rebuild_are_rebuilt() {
 }
 
 #[test]
-fn assert_that_missing_output_is_older_than_its_source() {
+fn given_missing_output_when_it_is_compared_with_its_source_then_it_is_older() {
     const CURRENT_OUTPUT_NS: i64 = 0;
     const CURRENT_SOURCE_NS: i64 = 5_000;
     let older = is_output_older_than_source(CURRENT_SOURCE_NS, CURRENT_OUTPUT_NS);
@@ -33,7 +33,7 @@ fn assert_that_missing_output_is_older_than_its_source() {
 }
 
 #[test]
-fn assert_that_missing_output_without_failed_rebuild_is_rebuilt() {
+fn given_missing_output_without_failed_rebuild_when_rebuild_is_decided_then_shader_is_rebuilt() {
     const CURRENT_NEWEST_SOURCE_NS: i64 = 5_000;
     const CURRENT_OUTPUT_NS: i64 = 0;
     let decision =
@@ -47,7 +47,8 @@ fn assert_that_missing_output_without_failed_rebuild_is_rebuilt() {
 }
 
 #[test]
-fn assert_that_missing_output_without_sources_after_failed_rebuild_is_skipped() {
+fn given_missing_output_without_sources_after_failed_rebuild_when_rebuild_is_decided_then_shader_is_skipped()
+ {
     const CURRENT_FAILED_SOURCE_NS: i64 = 0;
     const CURRENT_NEWEST_SOURCE_NS: i64 = 0;
     const CURRENT_OUTPUT_NS: i64 = 0;
@@ -65,7 +66,7 @@ fn assert_that_missing_output_without_sources_after_failed_rebuild_is_skipped() 
 }
 
 #[test]
-fn assert_that_missing_output_without_sources_is_rebuilt() {
+fn given_missing_output_without_sources_when_rebuild_is_decided_then_shader_is_rebuilt() {
     const CURRENT_NEWEST_SOURCE_NS: i64 = 0;
     const CURRENT_OUTPUT_NS: i64 = 0;
     let decision =
@@ -79,7 +80,7 @@ fn assert_that_missing_output_without_sources_is_rebuilt() {
 }
 
 #[test]
-fn assert_that_output_newer_than_its_source_is_not_older() {
+fn given_output_newer_than_its_source_when_they_are_compared_then_output_is_not_older() {
     const CURRENT_OUTPUT_NS: i64 = 6_000;
     const CURRENT_SOURCE_NS: i64 = 5_000;
     let older = is_output_older_than_source(CURRENT_SOURCE_NS, CURRENT_OUTPUT_NS);
@@ -92,7 +93,7 @@ fn assert_that_output_newer_than_its_source_is_not_older() {
 }
 
 #[test]
-fn assert_that_unchanged_sources_after_failed_rebuild_are_skipped() {
+fn given_sources_unchanged_since_failed_rebuild_when_rebuild_is_decided_then_shader_is_skipped() {
     const CURRENT_FAILED_SOURCE_NS: i64 = 5_000;
     const CURRENT_NEWEST_SOURCE_NS: i64 = 5_000;
     const CURRENT_OUTPUT_NS: i64 = 4_000;
@@ -110,7 +111,7 @@ fn assert_that_unchanged_sources_after_failed_rebuild_are_skipped() {
 }
 
 #[test]
-fn assert_that_up_to_date_output_is_not_rebuilt() {
+fn given_output_newer_than_its_sources_when_rebuild_is_decided_then_shader_is_not_rebuilt() {
     const CURRENT_FAILED_SOURCE_NS: i64 = 5_000;
     const CURRENT_NEWEST_SOURCE_NS: i64 = 5_000;
     const CURRENT_OUTPUT_NS: i64 = 6_000;

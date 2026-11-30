@@ -13,7 +13,8 @@ use crate::test_helper::{LightAndWallOfTest, add_light_to_world, add_wall_to_wor
 use crate::{setup_game, switch_world_to_scene_of_game};
 
 #[test]
-fn assert_that_moved_walls_give_upload_regions_of_wall_picture() {
+fn given_whole_wall_picture_shows_two_walls_when_both_walls_move_1_meter_down_then_wall_picture_has_2_regions_to_upload()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     setup_game(&mut game);
 

@@ -1,7 +1,7 @@
 use super::{DefaultRandomState, get_random_i32_between};
 
 #[test]
-fn assert_that_a_random_number_lies_between_smallest_and_largest() {
+fn given_smallest_and_largest_when_random_number_is_drawn_then_it_lies_between_them() {
     const CURRENT_SEED: u64 = 7;
     let mut generator = DefaultRandomState::new(CURRENT_SEED);
 

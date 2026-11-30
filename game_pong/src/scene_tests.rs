@@ -18,7 +18,8 @@ use crate::test_helper::{
 use crate::{setup_game, try_initialize, update};
 
 #[test]
-fn scene_assert_that_ai_paddle_moves_at_speed_of_first_level_after_start_game_is_chosen() {
+fn scene_given_level_is_3_in_startup_scene_when_start_game_is_chosen_then_ai_paddle_has_speed_of_first_level()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = glam::IVec2::ZERO;
@@ -57,8 +58,22 @@ fn scene_assert_that_ai_paddle_moves_at_speed_of_first_level_after_start_game_is
     );
 }
 
-#[test]
-fn scene_assert_that_choosing_start_game_in_startup_menu_builds_walls_around_field() {
+/// A wall around the field of the game scene.
+#[derive(Clone, Copy, Debug)]
+enum WallOfFieldKind {
+    /// The wall above the field.
+    Above,
+    /// The wall below the field.
+    Below,
+    /// The wall left of the field.
+    Left,
+    /// The wall right of the field.
+    Right,
+}
+
+/// Sets a game of a test up in the startup scene, chooses start game and runs the collapse.
+#[must_use]
+fn choose_start_game_in_startup_scene_of_test() -> GameInfo<'static> {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = glam::IVec2::ZERO;
@@ -68,19 +83,19 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_builds_walls_around_fie
     run_update_with_frames(&mut game, &[&[InputCommand::KeyChoose]]);
     run_update_with_commands(&mut game, &[], SCENE_STARTUP_COLLAPSE_TICKS.unsigned_abs());
 
+    game
+}
+
+/// Chooses start game in the startup scene of a test, and checks that the wall of the field
+/// of the game scene is built at its start.
+fn expect_that_choosing_start_game_builds_wall_at_its_start(wall: WallOfFieldKind) {
+    let mut game = choose_start_game_in_startup_scene_of_test();
     let Some(world_state_game) = read_world_state_in_game_scene(
         &mut game.current_scene,
         "the game scene starts after the collapse ends",
     ) else {
         return;
     };
-
-    let walls_at_the_start = [
-        world_state_game.wall_above,
-        world_state_game.wall_below,
-        world_state_game.wall_left,
-        world_state_game.wall_right,
-    ];
 
     const EXPECTED_WALLS_AT_START: [IRect; 4] = [
         IRect {
@@ -108,14 +123,45 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_builds_walls_around_fie
             h: meters(12.8),
         },
     ];
+    let (wall_at_the_start, expected_wall_at_start) = match wall {
+        WallOfFieldKind::Above => (world_state_game.wall_above, EXPECTED_WALLS_AT_START[0]),
+        WallOfFieldKind::Below => (world_state_game.wall_below, EXPECTED_WALLS_AT_START[1]),
+        WallOfFieldKind::Left => (world_state_game.wall_left, EXPECTED_WALLS_AT_START[2]),
+        WallOfFieldKind::Right => (world_state_game.wall_right, EXPECTED_WALLS_AT_START[3]),
+    };
+
     assert_eq!(
-        walls_at_the_start, EXPECTED_WALLS_AT_START,
-        "the walls above, below, left and right of the field of the game scene at its start should be {EXPECTED_WALLS_AT_START:?}, they are {walls_at_the_start:?}"
+        wall_at_the_start, expected_wall_at_start,
+        "the wall {wall:?} of the field of the game scene at its start should be {expected_wall_at_start:?}, it is {wall_at_the_start:?}"
     );
 }
 
 #[test]
-fn scene_assert_that_choosing_start_game_in_startup_menu_places_ai_paddle_at_start() {
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_wall_above_field_is_built_at_its_start()
+ {
+    expect_that_choosing_start_game_builds_wall_at_its_start(WallOfFieldKind::Above);
+}
+
+#[test]
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_wall_below_field_is_built_at_its_start()
+ {
+    expect_that_choosing_start_game_builds_wall_at_its_start(WallOfFieldKind::Below);
+}
+
+#[test]
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_wall_left_of_field_is_built_at_its_start()
+ {
+    expect_that_choosing_start_game_builds_wall_at_its_start(WallOfFieldKind::Left);
+}
+
+#[test]
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_wall_right_of_field_is_built_at_its_start()
+ {
+    expect_that_choosing_start_game_builds_wall_at_its_start(WallOfFieldKind::Right);
+}
+
+#[test]
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_ai_paddle_is_at_start() {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = glam::IVec2::ZERO;
@@ -140,7 +186,8 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_places_ai_paddle_at_sta
 }
 
 #[test]
-fn scene_assert_that_choosing_start_game_in_startup_menu_places_player_paddle_at_start() {
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_player_paddle_is_at_start()
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = glam::IVec2::ZERO;
@@ -165,7 +212,8 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_places_player_paddle_at
 }
 
 #[test]
-fn scene_assert_that_choosing_start_game_in_startup_menu_serves_ball_from_center() {
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_ball_is_served_from_center()
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = glam::IVec2::ZERO;
@@ -189,8 +237,11 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_serves_ball_from_center
     );
 }
 
-#[test]
-fn scene_assert_that_choosing_start_game_in_startup_menu_starts_progress_at_first_level() {
+/// Sets a game of a test up in the startup scene at level 3 with 2 wins, chooses start game
+/// and runs the collapse, and checks that the game scene starts.
+#[must_use]
+fn choose_start_game_at_level_3_with_2_wins_in_startup_scene_of_test() -> Option<GameInfo<'static>>
+{
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = glam::IVec2::ZERO;
@@ -206,40 +257,89 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_starts_progress_at_firs
     run_update_with_frames(&mut game, &[&[InputCommand::KeyChoose]]);
     run_update_with_commands(&mut game, &[], SCENE_STARTUP_COLLAPSE_TICKS.unsigned_abs());
 
-    if read_world_state_in_game_scene(
+    let _world_state_game = read_world_state_in_game_scene(
         &mut game.current_scene,
         "the game scene starts after the collapse ends",
-    )
-    .is_none()
-    {
+    )?;
+
+    Some(game)
+}
+
+#[test]
+fn scene_given_level_3_and_2_wins_in_startup_scene_when_start_game_is_chosen_then_status_is_playing()
+ {
+    let Some(game) = choose_start_game_at_level_3_with_2_wins_in_startup_scene_of_test() else {
         return;
-    }
+    };
 
     assert_eq!(
         game.status, EXPECTED_STATUS_AT_FIRST_LEVEL,
         "the status of the game when the game scene starts should be {EXPECTED_STATUS_AT_FIRST_LEVEL:?}, it is {:?}",
         game.status
     );
+}
+
+#[test]
+fn scene_given_level_3_and_2_wins_in_startup_scene_when_start_game_is_chosen_then_goals_of_ai_are_0()
+ {
+    let Some(game) = choose_start_game_at_level_3_with_2_wins_in_startup_scene_of_test() else {
+        return;
+    };
+
     assert_eq!(
         game.goals_ai, EXPECTED_GOALS_AI_AT_FIRST_LEVEL,
         "the goals of the ai when the game scene starts should be {EXPECTED_GOALS_AI_AT_FIRST_LEVEL}, they are {}",
         game.goals_ai
     );
+}
+
+#[test]
+fn scene_given_level_3_and_2_wins_in_startup_scene_when_start_game_is_chosen_then_goals_of_player_are_0()
+ {
+    let Some(game) = choose_start_game_at_level_3_with_2_wins_in_startup_scene_of_test() else {
+        return;
+    };
+
     assert_eq!(
         game.goals_player, EXPECTED_GOALS_PLAYER_AT_FIRST_LEVEL,
         "the goals of the player when the game scene starts should be {EXPECTED_GOALS_PLAYER_AT_FIRST_LEVEL}, they are {}",
         game.goals_player
     );
+}
+
+#[test]
+fn scene_given_level_3_and_2_wins_in_startup_scene_when_start_game_is_chosen_then_scorer_is_none() {
+    let Some(game) = choose_start_game_at_level_3_with_2_wins_in_startup_scene_of_test() else {
+        return;
+    };
+
     assert_eq!(
         game.scorer, EXPECTED_SCORER_AT_FIRST_LEVEL,
         "the scorer when the game scene starts should be {EXPECTED_SCORER_AT_FIRST_LEVEL:?}, it is {:?}",
         game.scorer
     );
+}
+
+#[test]
+fn scene_given_level_3_and_2_wins_in_startup_scene_when_start_game_is_chosen_then_level_is_first_level()
+ {
+    let Some(game) = choose_start_game_at_level_3_with_2_wins_in_startup_scene_of_test() else {
+        return;
+    };
+
     assert_eq!(
         game.level, EXPECTED_LEVEL_AT_FIRST_LEVEL,
         "the level when the game scene starts should be {EXPECTED_LEVEL_AT_FIRST_LEVEL}, it is {}",
         game.level
     );
+}
+
+#[test]
+fn scene_given_level_3_and_2_wins_in_startup_scene_when_start_game_is_chosen_then_wins_are_0() {
+    let Some(game) = choose_start_game_at_level_3_with_2_wins_in_startup_scene_of_test() else {
+        return;
+    };
+
     assert_eq!(
         game.wins, EXPECTED_WINS_AT_FIRST_LEVEL,
         "the wins when the game scene starts should be {EXPECTED_WINS_AT_FIRST_LEVEL}, they are {}",
@@ -248,7 +348,8 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_starts_progress_at_firs
 }
 
 #[test]
-fn scene_assert_that_choosing_start_game_in_startup_menu_switches_to_game_scene_after_collapse() {
+fn scene_given_world_is_in_startup_scene_when_start_game_is_chosen_then_game_scene_starts_after_collapse()
+ {
     let mut game = GameInfo::new(describe_render_configuration());
     game.window_size = game.render_configuration.projection_size;
     game.window_pixel_size = glam::IVec2::ZERO;
@@ -268,7 +369,8 @@ fn scene_assert_that_choosing_start_game_in_startup_menu_switches_to_game_scene_
 }
 
 #[test]
-fn integration_assert_that_start_game_starts_on_click() {
+fn render_given_game_is_set_up_when_click_commands_on_start_game_arrive_then_game_scene_starts_after_collapse()
+ {
     let gpu_of_the_test = create_gpu_of_the_test();
     let mut game = GameInfo::new(describe_render_configuration());
     let game_initialized = gpu_of_the_test.as_ref().is_some_and(|gpu| {

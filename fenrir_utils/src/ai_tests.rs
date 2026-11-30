@@ -7,7 +7,7 @@ use super::{
 use crate::math::METER;
 
 #[test]
-fn assert_that_a_target_one_diagonal_cell_away_is_within_a_range_of_one() {
+fn given_target_one_diagonal_cell_away_when_range_of_one_is_checked_then_target_is_within_range() {
     const CURRENT_COORDINATE: IVec2 = IVec2::new(2, 2);
     const CURRENT_RANGE: usize = 1;
     const CURRENT_TARGET: IVec2 = IVec2::new(3, 3);
@@ -22,7 +22,7 @@ fn assert_that_a_target_one_diagonal_cell_away_is_within_a_range_of_one() {
 }
 
 #[test]
-fn assert_that_cell_count_of_a_grid_is_its_width_times_its_height() {
+fn given_grid_when_its_cells_are_counted_then_count_is_width_times_height() {
     const CURRENT_GRID_SIZE: IVec2 = IVec2::new(4, 3);
     let cell_count = calculate_count_cells_grid(CURRENT_GRID_SIZE);
 
@@ -34,7 +34,7 @@ fn assert_that_cell_count_of_a_grid_is_its_width_times_its_height() {
 }
 
 #[test]
-fn assert_that_cell_outside_grid_has_no_index() {
+fn given_cell_left_of_grid_when_its_index_is_calculated_then_no_index_is_found() {
     const CURRENT_CELL: IVec2 = IVec2::new(-1, 0);
     const CURRENT_GRID_SIZE: IVec2 = IVec2::new(3, 2);
     let index_found = get_cell_index(CURRENT_CELL, CURRENT_GRID_SIZE).is_some();
@@ -47,7 +47,7 @@ fn assert_that_cell_outside_grid_has_no_index() {
 }
 
 #[test]
-fn assert_that_cell_right_of_grid_has_no_index() {
+fn given_cell_right_of_grid_when_its_index_is_calculated_then_no_index_is_found() {
     const CURRENT_CELL: IVec2 = IVec2::new(3, 1);
     const CURRENT_GRID_SIZE: IVec2 = IVec2::new(3, 2);
     let index_found = get_cell_index(CURRENT_CELL, CURRENT_GRID_SIZE).is_some();
@@ -60,7 +60,7 @@ fn assert_that_cell_right_of_grid_has_no_index() {
 }
 
 #[test]
-fn assert_that_grid_without_rows_holds_no_cells() {
+fn given_grid_without_rows_when_its_cells_are_counted_then_count_is_zero() {
     const CURRENT_GRID_SIZE: IVec2 = IVec2::new(4, 0);
     let cell_count = calculate_count_cells_grid(CURRENT_GRID_SIZE);
 
@@ -72,7 +72,8 @@ fn assert_that_grid_without_rows_holds_no_cells() {
 }
 
 #[test]
-fn assert_that_index_of_a_cell_counts_rows_above_it_and_columns_before_it() {
+fn given_cell_inside_grid_when_its_index_is_calculated_then_index_counts_rows_above_and_columns_before()
+ {
     const CURRENT_CELL: IVec2 = IVec2::new(2, 1);
     const CURRENT_GRID_SIZE: IVec2 = IVec2::new(4, 3);
     let index_cell = get_cell_index(CURRENT_CELL, CURRENT_GRID_SIZE);
@@ -90,7 +91,7 @@ fn assert_that_index_of_a_cell_counts_rows_above_it_and_columns_before_it() {
 }
 
 #[test]
-fn assert_that_no_path_leads_to_blocked_goal() {
+fn given_blocked_goal_when_path_is_searched_then_no_path_is_found() {
     let current_walkable = [true, true, false];
 
     const CURRENT_GRID_SIZE: IVec2 = IVec2::new(3, 1);
@@ -119,7 +120,7 @@ fn assert_that_no_path_leads_to_blocked_goal() {
 }
 
 #[test]
-fn assert_that_path_through_an_open_row_passes_every_cell_after_start() {
+fn given_open_row_when_path_is_searched_along_it_then_path_passes_every_cell_after_start() {
     let current_walkable = [true, true, true];
 
     const CURRENT_GRID_SIZE: IVec2 = IVec2::new(3, 1);
@@ -155,7 +156,7 @@ fn assert_that_path_through_an_open_row_passes_every_cell_after_start() {
 }
 
 #[test]
-fn assert_that_target_two_cells_away_is_not_within_range_of_one() {
+fn given_target_two_cells_away_when_range_of_one_is_checked_then_target_is_not_within_range() {
     const CURRENT_COORDINATE: IVec2 = IVec2::new(2, 2);
     const CURRENT_RANGE: usize = 1;
     const CURRENT_TARGET: IVec2 = IVec2::new(4, 2);
@@ -170,7 +171,7 @@ fn assert_that_target_two_cells_away_is_not_within_range_of_one() {
 }
 
 #[test]
-fn assert_that_world_coordinate_of_a_cell_is_its_center() {
+fn given_cell_when_its_world_coordinate_is_calculated_then_it_is_center_of_cell() {
     const CURRENT_CELL: IVec2 = IVec2::new(1, 2);
     const CURRENT_CELL_SIZE: i32 = 2 * METER;
     const CURRENT_TOP_LEFT: IVec2 = IVec2::new(METER, METER);
@@ -188,7 +189,8 @@ fn assert_that_world_coordinate_of_a_cell_is_its_center() {
 }
 
 #[test]
-fn assert_that_world_coordinate_of_first_cell_lies_half_a_cell_from_grid_corner() {
+fn given_first_cell_when_its_world_coordinate_is_calculated_then_it_lies_half_a_cell_from_grid_corner()
+ {
     const CURRENT_CELL: IVec2 = IVec2::new(0, 0);
     const CURRENT_CELL_SIZE: i32 = METER;
     const CURRENT_TOP_LEFT: IVec2 = IVec2::new(METER, 2 * METER);
