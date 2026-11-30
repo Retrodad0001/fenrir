@@ -10,7 +10,7 @@ set SCRIPT=%~f0
 set PACKAGES=-p game_many_lights_demo
 set FEATURES=--all-features
 set "DEPENDENCIES_IN_DEBUG=--config profile.dev.package.'*'.opt-level=0"
-set STEPS=8
+set STEPS=11
 set STEP_NUMBER=0
 set FAILED=0
 
@@ -34,6 +34,18 @@ call :run_step
 
 set STEP=spelling of the code
 set "COMMAND=typos --locale en-us ."
+call :run_step
+
+set STEP=secrets in git history
+set "COMMAND=gitleaks git .. --no-banner --redact"
+call :run_step
+
+set STEP=secrets in the files
+set "COMMAND=gitleaks dir . --no-banner --redact"
+call :run_step
+
+set STEP=unused dependencies
+set "COMMAND=cargo machete"
 call :run_step
 
 set STEP=clippy
