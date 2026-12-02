@@ -1,3 +1,5 @@
+//! The `IRect` type, a rectangle with integer coordinates.
+
 /// A rectangle with integer coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct IRect {

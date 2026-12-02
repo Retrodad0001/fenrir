@@ -1653,6 +1653,10 @@ pub(crate) fn create_buffer_bind_group(
         })
 }
 
+/// Returns the texture of the surface of the window to draw the frame on.
+///
+/// Returns `None` when the surface has no size or no texture can be acquired; when the surface
+/// is outdated or lost, it is configured again for the next frame.
 #[must_use]
 fn acquire_texture_of_surface(
     gpu_device: &Gpu,
@@ -1678,6 +1682,8 @@ fn acquire_texture_of_surface(
     }
 }
 
+/// Returns the red, green, blue and alpha of a color of a hue, a saturation and a lightness, each
+/// from 0 to 1, as the HSL formula of the Odin core library computes it. The alpha is 1.
 #[must_use]
 #[expect(
     clippy::many_single_char_names,

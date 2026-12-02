@@ -55,6 +55,10 @@ pub(crate) fn load_surface_of_image_from_pack(
     Some(result)
 }
 
+/// Loads an SVG image of the pack and draws its filled paths on a surface of its size.
+///
+/// Returns `None` when the image is not in the pack, is not UTF-8 text, has no svg element or
+/// has no size above 0.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -208,6 +212,8 @@ fn count_characters_of_number(characters: &[char], start: usize) -> usize {
     (index - start).max(1)
 }
 
+/// Blends a fill color into a surface over the pixels of a coverage mask, with the coverage of
+/// each pixel as its alpha. Pixels outside the surface are skipped.
 fn blend_coverage_into_surface(
     surface: &mut image::RgbaImage,
     coverage: &[u8],
@@ -254,6 +260,8 @@ fn blend_coverage_into_surface(
     }
 }
 
+/// Returns the text of every element of SVG text with a name, from its `<` up to, but not
+/// including, its `>`.
 #[must_use]
 fn find_elements_of_svg<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
     let opening = format!("<{name} ");
@@ -275,6 +283,8 @@ fn find_elements_of_svg<'a>(text: &'a str, name: &str) -> Vec<&'a str> {
     result
 }
 
+/// Returns the value of an attribute of the text of an SVG element, or `None` when the element
+/// does not have it.
 #[must_use]
 fn read_attribute_of_element<'a>(element: &'a str, name: &str) -> Option<&'a str> {
     let opening = format!(" {name}=\"");
@@ -285,6 +295,8 @@ fn read_attribute_of_element<'a>(element: &'a str, name: &str) -> Option<&'a str
     value.get(..end)
 }
 
+/// Returns the red, green and blue of an SVG color written as `#rgb` or `#rrggbb`, or `None`
+/// for any other color.
 #[must_use]
 fn read_color_of_svg(color: &str) -> Option<[u8; 3]> {
     let digits = color.strip_prefix('#')?;
@@ -310,6 +322,8 @@ fn read_color_of_svg(color: &str) -> Option<[u8; 3]> {
     }
 }
 
+/// Returns the x and y of an SVG `translate(x, y)` transform, with a y of 0 when it has none,
+/// or `None` for any other transform.
 #[must_use]
 fn read_translation_of_svg(transform: &str) -> Option<(f32, f32)> {
     let numbers = transform

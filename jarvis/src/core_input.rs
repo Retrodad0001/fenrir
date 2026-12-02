@@ -7,6 +7,8 @@ use std::collections::VecDeque;
 pub(crate) struct Input {
     /// The commands in the order they were given.
     pub(crate) commands: VecDeque<InputCommand>,
+    /// Whether the window is minimized: the frame is not drawn then.
+    pub(crate) window_minimized: bool,
 }
 
 impl Input {
@@ -15,6 +17,7 @@ impl Input {
     pub(crate) const fn new() -> Self {
         Self {
             commands: VecDeque::new(),
+            window_minimized: false,
         }
     }
 }

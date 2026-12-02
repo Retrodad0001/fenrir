@@ -127,6 +127,8 @@ pub(crate) fn determine_atlas_source_text_based_on_sprites(
     items.join("\n")
 }
 
+/// Returns the Rust source of `file_of_atlas`, the generated function that returns the file of
+/// an atlas in the pack, with one match arm per atlas.
 #[must_use]
 fn determine_text_of_function_of_atlas_files(names_of_the_atlases: &[&str]) -> String {
     let mut parts = vec![
@@ -149,6 +151,9 @@ fn determine_text_of_function_of_atlas_files(names_of_the_atlases: &[&str]) -> S
     parts.concat()
 }
 
+/// Returns the Rust source of the generated function that returns the rectangle of every sprite
+/// frame in its atlas: `atlas_and_frame_of_sprite`, which also returns the atlas, when there are
+/// many atlases, else `frame_of_sprite`.
 #[must_use]
 fn determine_text_of_function_of_frames<'a>(
     frames_with_their_atlas_and_name: impl Iterator<Item = (Frame, &'a str, &'a str)>,
@@ -204,6 +209,8 @@ fn determine_text_of_function_of_frames<'a>(
     parts.concat()
 }
 
+/// Returns the Rust source of the generated constants of the one sprite frame: its rectangle, and
+/// its atlas first when there are many atlases.
 #[must_use]
 fn determine_texts_of_constants_of_one_frame(
     frame: Frame,
@@ -329,6 +336,10 @@ pub(crate) fn determine_order_based_on_before<T>(
     Ordering::Equal
 }
 
+/// Returns the Rust source of a match arm, `pattern => body,`, laid out within 100 columns when
+/// it can be: on one line when it fits, else with the body on a line of its own in a block, else
+/// with each item of a tuple body on a line of its own. Any other body that does not fit stays on
+/// one line. A tuple body whose items take more than 60 columns always gets a line per item.
 #[must_use]
 fn determine_text_of_match_arm(pattern: &str, body: &str, tuple_items: Option<&[&str]>) -> String {
     const CALL_WIDTH_MAX: usize = 60;

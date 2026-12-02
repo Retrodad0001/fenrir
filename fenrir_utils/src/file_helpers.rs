@@ -267,16 +267,25 @@ pub fn try_save_bytes_to_file(path: &str, data: &[u8]) -> bool {
     true
 }
 
+/// A date and time in UTC, in the proleptic Gregorian calendar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct CivilTime {
+    /// The year.
     year: i64,
+    /// The month, from 1 to 12.
     month: i64,
+    /// The day of the month, from 1.
     day: i64,
+    /// The hour, from 0 to 23.
     hour: i64,
+    /// The minute, from 0 to 59.
     minute: i64,
+    /// The second, from 0 to 59.
     second: i64,
 }
 
+/// Returns the last part of a path, without trailing separators, or `.` when the path has only
+/// separators or is empty.
 #[must_use]
 fn determine_base_name(path: &str) -> &str {
     let trimmed = path.trim_end_matches(|character| PATH_SEPARATORS.contains(character));
@@ -290,6 +299,7 @@ fn determine_base_name(path: &str) -> &str {
         .unwrap_or_default()
 }
 
+/// Returns the date and time in UTC of a point in time.
 #[must_use]
 fn determine_civil_time(time: SystemTime) -> CivilTime {
     let seconds = determine_seconds_since_epoch(time);
@@ -328,6 +338,8 @@ fn determine_civil_time(time: SystemTime) -> CivilTime {
     }
 }
 
+/// Returns the whole seconds from the Unix epoch to a point in time, rounded down, so they are
+/// below 0 before the epoch.
 #[must_use]
 fn determine_seconds_since_epoch(time: SystemTime) -> i64 {
     match time.duration_since(UNIX_EPOCH) {
@@ -344,6 +356,7 @@ fn determine_seconds_since_epoch(time: SystemTime) -> i64 {
     }
 }
 
+/// Returns the time stamp of a log file name, `yyyymmdd_hhmmss` in UTC.
 #[must_use]
 fn format_stamp_time(created: SystemTime) -> String {
     let civil_time = determine_civil_time(created);
@@ -359,6 +372,8 @@ fn format_stamp_time(created: SystemTime) -> String {
     )
 }
 
+/// Returns whether a file name is a log file of the prefix, `<prefix>_<yyyymmdd_hhmmss><extension>`,
+/// other than the current log file.
 #[must_use]
 fn is_name_an_old_log_file(
     name: &str,

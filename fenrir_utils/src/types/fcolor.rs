@@ -1,3 +1,5 @@
+//! The `FColor` type, a color with float channels.
+
 use bytemuck::{Pod, Zeroable};
 
 /// A color with red, green, blue and alpha channels between 0 and 1.

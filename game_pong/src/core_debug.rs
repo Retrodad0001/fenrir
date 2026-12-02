@@ -154,11 +154,17 @@ impl Default for FrameStatistics {
 /// The parts of the game the panel of the entities shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct GameStateOfPanel {
+    /// The level.
     level: i32,
+    /// The wins of the player at this level.
     wins: i32,
+    /// The goals of the player.
     goals_player: i32,
+    /// The goals of the ai.
     goals_ai: i32,
+    /// Whether the game is played, paused or lost.
     status: GameStatusKind,
+    /// Who scored the goal of the last tick.
     scorer: ScorerKind,
 }
 
@@ -688,6 +694,7 @@ pub(crate) fn try_start_debug_interface(
     })
 }
 
+/// Returns a color of the game as a color of egui, each channel rounded and clamped to a byte.
 #[must_use]
 #[expect(
     clippy::cast_possible_truncation,
@@ -711,6 +718,7 @@ fn convert_fcolor_to_color32(color: FColor) -> egui::Color32 {
     )
 }
 
+/// Returns the name the entities panel shows for a status of the game.
 #[must_use]
 const fn determine_name_of_game_status(status: GameStatusKind) -> &'static str {
     match status {
@@ -720,6 +728,7 @@ const fn determine_name_of_game_status(status: GameStatusKind) -> &'static str {
     }
 }
 
+/// Returns the name the entities panel shows for the scorer of a goal.
 #[must_use]
 const fn determine_name_of_scorer(scorer: ScorerKind) -> &'static str {
     match scorer {
@@ -729,6 +738,8 @@ const fn determine_name_of_scorer(scorer: ScorerKind) -> &'static str {
     }
 }
 
+/// Returns the key of egui for a key code, or `None` when the debug interface does not use the
+/// key.
 #[must_use]
 fn convert_key_code_to_key(key: KeyCode) -> Option<egui::Key> {
     const KEYS_OF_THE_DEBUG_INTERFACE: [(KeyCode, egui::Key); 8] = [
@@ -747,6 +758,9 @@ fn convert_key_code_to_key(key: KeyCode) -> Option<egui::Key> {
         .map(|(_, key_of_the_interface)| *key_of_the_interface)
 }
 
+/// Turns an input event into an event of egui and queues it for the next frame of the debug
+/// interface. It keeps the last pointer position in points, and drops keys the interface does not
+/// use.
 fn pass_event_on_to_debug_interface(interface: &mut DebugInterface, event: InputEvent) {
     let pixels_per_point = interface.pixels_per_point;
     let egui_event = match event {
@@ -797,6 +811,8 @@ fn pass_event_on_to_debug_interface(interface: &mut DebugInterface, event: Input
     }
 }
 
+/// Shows the panel of the entities: the state of the game, the ball and the paddles of the game
+/// scene, and the checkbox of the colliders. Returns whether the checkbox was clicked.
 #[must_use]
 fn show_entities_panel(
     context: &egui::Context,
@@ -887,6 +903,9 @@ fn show_entities_panel(
     result
 }
 
+/// Shows the panel of the performance at the top right: the scene, the frames per second, the
+/// size of the world state, the frame times of the last frame and a graph of the frame times of
+/// the last frames.
 #[expect(
     clippy::cast_precision_loss,
     reason = "the frame history and the graph are a few hundred points"
@@ -1075,6 +1094,7 @@ fn show_performance_panel(
         });
 }
 
+/// Returns a color of channels given as bytes, from 0 to `COLOR_COMPONENT_MAX`.
 #[must_use]
 fn create_color_of_bytes(red: f32, green: f32, blue: f32, alpha: f32) -> FColor {
     FColor::new(

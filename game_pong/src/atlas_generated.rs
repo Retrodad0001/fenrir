@@ -3,8 +3,11 @@
 /// The sprite frames of the atlas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AtlasSpriteKind {
+    /// Frame 0 of the sprite `ball`.
     Ball0,
+    /// Frame 0 of the sprite `icon`.
     Icon0,
+    /// Frame 0 of the sprite `paddle`.
     Paddle0,
 }
 

@@ -1229,6 +1229,7 @@ pub(crate) fn format_numbers_into_text(format: &str, numbers: &[i32]) -> String 
     result
 }
 
+/// Returns a fixed point share as a share in floating point, where `FIXED_POINT_ONE` is 1.0.
 #[must_use]
 #[expect(
     clippy::cast_precision_loss,
@@ -1238,16 +1239,19 @@ fn convert_fixed_point_to_share(fixed_point: i32) -> f32 {
     fixed_point as f32 / FIXED_POINT_ONE as f32
 }
 
+/// Returns a value clamped between a minimum and a maximum.
 #[must_use]
 const fn clamp_between(value: i32, minimum: i32, maximum: i32) -> i32 {
     min_of(max_of(value, minimum), maximum)
 }
 
+/// Returns the larger of two values.
 #[must_use]
 const fn max_of(left: i32, right: i32) -> i32 {
     if left > right { left } else { right }
 }
 
+/// Returns the smaller of two values.
 #[must_use]
 const fn min_of(left: i32, right: i32) -> i32 {
     if left < right { left } else { right }

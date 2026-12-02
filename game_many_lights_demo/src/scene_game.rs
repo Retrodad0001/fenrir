@@ -1716,6 +1716,8 @@ fn calculate_atan2_as_odin(y: f32, x: f32) -> f32 {
     calculate_atan2_f64_as_odin(f64::from(y), f64::from(x)) as f32
 }
 
+/// Returns the angle of the vector `(x, y)` from the x axis in radians, as `atan2` of the Odin
+/// core library computes it for f64, with its special cases for zeros, infinities and NaN.
 #[must_use]
 fn calculate_atan2_f64_as_odin(y: f64, x: f64) -> f64 {
     use std::f64::consts::PI;
@@ -1759,6 +1761,8 @@ fn calculate_atan2_f64_as_odin(y: f64, x: f64) -> f64 {
     q
 }
 
+/// Returns the arctangent of a number in radians, as the Odin core library computes it: the
+/// reduced arctangent of its magnitude with the sign of the number.
 #[must_use]
 fn calculate_atan_as_odin(x: f64) -> f64 {
     if x == 0.0 {
@@ -1771,6 +1775,8 @@ fn calculate_atan_as_odin(x: f64) -> f64 {
     -reduce_atan_as_odin(-x)
 }
 
+/// Returns the arctangent of a positive number in radians, as the Odin core library computes
+/// it: the series of Cephes on the number reduced to a small range.
 #[must_use]
 fn reduce_atan_as_odin(x: f64) -> f64 {
     use std::f64::consts::PI;
@@ -1789,6 +1795,8 @@ fn reduce_atan_as_odin(x: f64) -> f64 {
     PI / 4.0 + calculate_series_of_atan_as_odin((x - 1.0) / (x + 1.0)) + HALF_OF_MORE_BITS
 }
 
+/// Returns the arctangent of a small number in radians from the rational series of Cephes, as
+/// the Odin core library computes it.
 #[must_use]
 #[expect(
     clippy::suboptimal_flops,
@@ -1813,6 +1821,7 @@ fn calculate_series_of_atan_as_odin(x: f64) -> f64 {
     x * z + x
 }
 
+/// Returns the component of a vector on an axis.
 #[must_use]
 const fn read_component_of_axis(vector: IVec2, axis_kind: AxisKind) -> i32 {
     match axis_kind {
@@ -1821,6 +1830,7 @@ const fn read_component_of_axis(vector: IVec2, axis_kind: AxisKind) -> i32 {
     }
 }
 
+/// Writes a value to the component of a vector on an axis.
 const fn write_component_of_axis(vector: &mut IVec2, axis_kind: AxisKind, value: i32) {
     match axis_kind {
         AxisKind::X => vector.x = value,

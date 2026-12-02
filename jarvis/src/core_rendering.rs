@@ -257,6 +257,8 @@ pub(crate) fn render_frame(
         command_buffers.push(command_buffer.finish());
         let _submission = gpu_device.queue.submit(command_buffers);
         gpu_device.queue.present(swapchain_texture);
+    } else {
+        let _submission = gpu_device.queue.submit([]);
     }
 
     if let Some((interface, draw_data)) = interface_and_draw_data {

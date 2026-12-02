@@ -1,3 +1,5 @@
+//! The `ICircle` type, a circle with integer coordinates.
+
 use glam::IVec2;
 
 /// A circle with integer coordinates.

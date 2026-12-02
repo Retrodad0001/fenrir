@@ -18,19 +18,30 @@ pub const PACK_FILE_EXTENSION: &str = ".fen_pack";
 /// The extension of a shader in a pack.
 pub const SHADER_BINARY_EXTENSION: &str = ".wgsl";
 
+/// The size of the header of a pack in bytes: the magic, the version, the asset count and the
+/// index size, 4 bytes each.
 const PACK_HEADER_SIZE: usize = 4 + 4 + 4 + 4;
+/// The size in bytes of an index entry without its name: the name size (2 bytes), the offset
+/// (8 bytes) and the size (8 bytes) of the asset.
 const PACK_INDEX_ENTRY_FIXED_SIZE: usize = 2 + 8 + 8;
+/// The 4 bytes a pack starts with.
 const PACK_MAGIC: &str = "FGPK";
+/// The version of the pack format that is read and written.
 const PACK_VERSION: u32 = 1;
 
+/// An asset in the index of a pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PackEntry {
+    /// The name the asset is found by.
     name: String,
+    /// Where the encrypted bytes of the asset start, in bytes from the start of the pack.
     offset: isize,
+    /// The size of the asset in bytes.
     size: isize,
 }
 
 impl PackEntry {
+    /// Returns an index entry, and panics when the offset or the size is below 0.
     #[must_use]
     fn new(name: String, offset: isize, size: isize) -> Self {
         assert!(
@@ -45,11 +56,14 @@ impl PackEntry {
 /// The assets of a game, as the encrypted bytes of its pack and the index of the assets in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Pack {
+    /// The bytes of the whole pack file, with the index and the assets still encrypted.
     bytes: Vec<u8>,
+    /// The decrypted index of the assets in the pack.
     entries: Vec<PackEntry>,
 }
 
 impl Pack {
+    /// Returns a pack of its bytes and its index.
     #[must_use]
     const fn new(bytes: Vec<u8>, entries: Vec<PackEntry>) -> Self {
         Self { bytes, entries }
@@ -372,6 +386,10 @@ pub fn try_write_pack(path: &str, assets: &[AssetToPack<'_>]) -> bool {
     true
 }
 
+/// Applies the `ChaCha20` key stream of a part of a pack to its bytes in place, which encrypts
+/// plain bytes and decrypts encrypted ones.
+///
+/// Part 0 is the index, and part `n` is the asset at place `n - 1` of the index.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "the key stream of a part of a pack starts from the low 32 bits of its index, as the packs that the Odin version wrote"
@@ -389,6 +407,7 @@ fn encrypt_or_decrypt_part_pack(index_part: usize, bytes: &mut [u8]) {
     cipher.apply_keystream(bytes);
 }
 
+/// Returns the little-endian `u16` at a place in bytes, or `None` when the bytes end before it.
 #[must_use]
 fn read_u16_little_endian(bytes: &[u8], place: usize) -> Option<u16> {
     bytes
@@ -398,6 +417,7 @@ fn read_u16_little_endian(bytes: &[u8], place: usize) -> Option<u16> {
         .map(u16::from_le_bytes)
 }
 
+/// Returns the little-endian `u32` at a place in bytes, or `None` when the bytes end before it.
 #[must_use]
 fn read_u32_little_endian(bytes: &[u8], place: usize) -> Option<u32> {
     bytes
@@ -407,6 +427,7 @@ fn read_u32_little_endian(bytes: &[u8], place: usize) -> Option<u32> {
         .map(u32::from_le_bytes)
 }
 
+/// Returns the little-endian `u64` at a place in bytes, or `None` when the bytes end before it.
 #[must_use]
 fn read_u64_little_endian(bytes: &[u8], place: usize) -> Option<u64> {
     bytes

@@ -1498,6 +1498,9 @@ pub(crate) fn create_texture_bind_group(
         })
 }
 
+/// Returns the texture of the window surface to draw the frame to, or `None` when the window has
+/// no size or the surface gives no texture. A surface that is outdated or lost is configured
+/// again.
 #[must_use]
 fn acquire_texture_of_surface(
     gpu_device: &Gpu,
@@ -1523,6 +1526,7 @@ fn acquire_texture_of_surface(
     }
 }
 
+/// Returns a color of the game as a color of wgpu.
 #[must_use]
 const fn convert_fcolor_to_wgpu_color(color: FColor) -> wgpu::Color {
     wgpu::Color {
@@ -1533,6 +1537,9 @@ const fn convert_fcolor_to_wgpu_color(color: FColor) -> wgpu::Color {
     }
 }
 
+/// Returns the bindings of the renderer: the layout of the texture array and its sampler, and a
+/// uniform buffer with its bind group for each uniform slot. The atlas bind group is not created
+/// yet.
 #[must_use]
 fn create_bindings_of_renderer(
     gpu_device: &Gpu,
@@ -1602,6 +1609,7 @@ fn create_bindings_of_renderer(
     }
 }
 
+/// Returns the layout of the bind group of a uniform block the vertex shader reads.
 #[must_use]
 fn create_uniform_bind_group_layout(gpu_device: &Gpu) -> wgpu::BindGroupLayout {
     gpu_device
@@ -1621,6 +1629,8 @@ fn create_uniform_bind_group_layout(gpu_device: &Gpu) -> wgpu::BindGroupLayout {
         })
 }
 
+/// Returns a value moved from the old range to the same place in the new range, clamped to the
+/// new range. When the old range is empty, it returns the middle of the new range.
 #[must_use]
 #[expect(
     clippy::suboptimal_flops,
@@ -1638,6 +1648,9 @@ fn remap_clamped(value: f32, old_min: f32, old_max: f32, new_min: f32, new_max: 
     remapped.max(new_min.min(new_max)).min(new_min.max(new_max))
 }
 
+/// Sets up the graphics: the window and its GPU device, or the shared GPU device when headless,
+/// then the pipelines, the atlases, the sampler, the quad and the frame textures. Returns whether
+/// every part was set up.
 #[must_use]
 fn try_set_up_graphics_parts<'gpu>(
     render_configuration: &mut RenderConfiguration<'gpu>,

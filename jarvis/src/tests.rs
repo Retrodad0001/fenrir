@@ -168,9 +168,15 @@ fn given_one_atlas_when_enum_of_atlas_sprites_is_generated_then_it_holds_no_atla
 ",
         "pub(crate) enum AtlasSpriteKind {
 ",
+        "    /// Frame 0 of the sprite `ball`.
+",
         "    Ball0,
 ",
+        "    /// Frame 0 of the sprite `paddle`.
+",
         "    Paddle0,
+",
+        "    /// Frame 1 of the sprite `paddle`.
 ",
         "    Paddle1,
 ",
@@ -230,7 +236,11 @@ fn given_two_atlases_when_enum_of_atlas_sprites_is_generated_then_it_holds_both_
 ",
         "pub(crate) enum AtlasKind {
 ",
+        "    /// The atlas `atlas1`.
+",
         "    Atlas1,
+",
+        "    /// The atlas `atlas_long`.
 ",
         "    AtlasLong,
 ",
@@ -244,7 +254,11 @@ fn given_two_atlases_when_enum_of_atlas_sprites_is_generated_then_it_holds_both_
 ",
         "pub(crate) enum AtlasSpriteKind {
 ",
+        "    /// Frame 0 of the sprite `ball`.
+",
         "    Ball0,
+",
+        "    /// Frame 0 of the sprite `paddle`.
 ",
         "    Paddle0,
 ",

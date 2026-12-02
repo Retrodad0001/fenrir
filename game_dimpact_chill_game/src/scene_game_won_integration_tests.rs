@@ -68,7 +68,7 @@ fn render_given_debug_view_of_game_won_scene_when_debug_camera_zooms_in_then_spr
 
     expect_that_camera_zoom_scales_scene_on_screen(&mut game, "GAME_WON");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 /// Starts a render test in the game won scene and draws a frame of it.
@@ -91,7 +91,7 @@ fn draw_frame_of_game_won_scene() -> Option<FrameOfScene> {
 
     let frame = draw_frame_of_scene(&mut game);
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 
     frame
 }
@@ -152,7 +152,7 @@ fn render_given_game_won_scene_without_debug_interface_when_f12_is_pressed_then_
 
     expect_that_debug_interface_reaches_pixels_after_f12(&mut game, "GAME_WON");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -196,5 +196,5 @@ fn render_given_game_won_scene_without_debug_interface_when_frame_is_drawn_then_
 
     expect_that_scene_reaches_screen_without_debug_interface(&mut game, "GAME_WON");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }

@@ -256,6 +256,7 @@ pub fn create_sprite_instance_from_page(
 /// The vertex locations a sprite shader reads.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SpriteVertexInputs {
+    /// The locations as bits: bit `n` is set when the shader reads location `n`.
     locations: u32,
 }
 

@@ -1154,6 +1154,10 @@ pub(crate) fn create_texture_bind_group(
         })
 }
 
+/// Returns the texture of the surface of the window to draw the frame on.
+///
+/// Returns `None` when the surface has no size or no texture can be acquired; when the surface
+/// is outdated or lost, it is configured again for the next frame.
 #[must_use]
 fn acquire_texture_of_surface(
     gpu_device: &Gpu,
@@ -1179,6 +1183,7 @@ fn acquire_texture_of_surface(
     }
 }
 
+/// Returns the wgpu color of a color.
 #[must_use]
 const fn convert_fcolor_to_wgpu_color(color: FColor) -> wgpu::Color {
     wgpu::Color {
@@ -1189,6 +1194,11 @@ const fn convert_fcolor_to_wgpu_color(color: FColor) -> wgpu::Color {
     }
 }
 
+/// Creates the layouts of the uniform block and the texture array, and one uniform buffer and
+/// bind group for each uniform slot: world, UI and analog.
+///
+/// Returns the bindings of the renderer, without the bind group of the atlases, and the layout
+/// of the uniform block.
 #[must_use]
 fn create_bindings_of_renderer(gpu_device: &Gpu) -> (BindingsOfRenderer, wgpu::BindGroupLayout) {
     let device = &gpu_device.device;
@@ -1269,6 +1279,10 @@ fn create_bindings_of_renderer(gpu_device: &Gpu) -> (BindingsOfRenderer, wgpu::B
     (bindings, uniform_bind_group_layout)
 }
 
+/// Sets up the window and its GPU device, or takes the shared GPU device when headless, then
+/// the pipelines, the atlases, the sampler, the quad geometry and the frame textures.
+///
+/// Returns `false` when one of these steps fails.
 #[must_use]
 fn try_set_up_graphics_parts<'gpu>(
     render_configuration: &mut RenderConfiguration<'gpu>,

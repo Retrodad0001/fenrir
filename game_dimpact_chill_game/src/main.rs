@@ -55,8 +55,7 @@ use rodio::Source;
 use winit::event_loop::EventLoop;
 
 use crate::core_debug::{
-    DebugInterface, move_camera_of_debug_view, start_logging_and_sdl, stop_sdl_and_logging,
-    try_start_debug_interface,
+    DebugInterface, move_camera_of_debug_view, start_logging_and_sdl, try_start_debug_interface,
 };
 use crate::core_game_info::{GameInfo, LevelOutcomeKind, MusicRequestKind, PauseKind, SoundOfGame};
 use crate::core_game_settings::{GameSettings, SETTINGS_AT_START};
@@ -131,6 +130,7 @@ pub(crate) const SOUND_KINDS: [SoundKind; SOUND_KIND_COUNT] = [
     SoundKind::PlayerDeath,
 ];
 
+/// The application identifier of the game, passed to `start_logging_and_sdl`.
 const APP_IDENTIFIER: &str = "com.retrodad.dimpact_chill_game";
 
 /// The buttons of the end screens.
@@ -396,7 +396,7 @@ fn main() -> ExitCode {
     );
     if !game_initialized {
         tracing::error!("dimpact_chill_game | the game could not be set up");
-        stop_sdl_and_logging();
+        tracing::debug!("dimpact_chill_game | quit");
         return ExitCode::FAILURE;
     }
 
@@ -430,6 +430,7 @@ fn main() -> ExitCode {
             game.render_configuration.window_size_without_window,
             &mut game.window_size,
             &mut game.window_pixel_size,
+            &mut game.window_minimized,
             game.render_configuration
                 .gpu_device
                 .as_ref()
@@ -514,13 +515,16 @@ fn main() -> ExitCode {
             - (tick_deadline as i64 - tick_ns as i64)) as f32
             / tick_ns as f32)
             .clamp(0.0, 1.0);
-        let previous_tick = game.renderer.previous_tick;
-        draw(
-            &mut game,
-            (ticks_ns_render_start as f64 / nanoseconds_per_second as f64) as f32,
-            previous_tick,
-            alpha_of_the_frame,
-        );
+        if !game.window_minimized {
+            let previous_tick = game.renderer.previous_tick;
+            draw(
+                &mut game,
+                (ticks_ns_render_start as f64 / nanoseconds_per_second as f64) as f32,
+                previous_tick,
+                alpha_of_the_frame,
+            );
+            frames_drawn_in_the_second += 1;
+        }
 
         let ticks_ns_frame_end = read_ticks_ns(clock);
         game.debug_info.frame_statistics = store_durations_of_frame(
@@ -528,7 +532,6 @@ fn main() -> ExitCode {
             u32::try_from(ticks_ns_of_the_ticks).unwrap_or(u32::MAX),
             u32::try_from(ticks_ns_frame_end - ticks_ns_render_start).unwrap_or(u32::MAX),
         );
-        frames_drawn_in_the_second += 1;
         if ticks_ns_frame_end - ticks_ns_second_start >= nanoseconds_per_second {
             game.debug_info.frame_statistics.frames_per_second = frames_drawn_in_the_second;
             frames_drawn_in_the_second = 0;
@@ -550,13 +553,7 @@ fn main() -> ExitCode {
     }
 
     tracing::debug!("dimpact_chill_game | the game has stopped");
-    if game.audio_mixer.is_some() {
-        tracing::debug!("dimpact_chill_game | the audio has stopped");
-    }
-    if game.debug_info.ui_started {
-        game.debug_info.ui_started = false;
-    }
-    stop_sdl_and_logging();
+    tracing::debug!("dimpact_chill_game | quit");
 
     ExitCode::SUCCESS
 }
@@ -1527,6 +1524,7 @@ pub(crate) fn update_controls_frame(
     );
 }
 
+/// Returns the nanoseconds since the clock started, or `u64::MAX` when they do not fit.
 #[must_use]
 fn read_ticks_ns(clock: Instant) -> u64 {
     u64::try_from(clock.elapsed().as_nanos()).unwrap_or(u64::MAX)

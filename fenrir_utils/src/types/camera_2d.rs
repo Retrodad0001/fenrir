@@ -1,3 +1,5 @@
+//! The `Camera2D` type, a 2D camera.
+
 use glam::IVec2;
 
 /// A 2D camera: the world corner it looks at and how far it zooms in.

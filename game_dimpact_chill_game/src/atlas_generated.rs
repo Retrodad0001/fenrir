@@ -3,19 +3,33 @@
 /// The sprite frames of the atlas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AtlasSpriteKind {
+    /// Frame 0 of the sprite `bat`.
     Bat0,
+    /// Frame 0 of the sprite `bomb`.
     Bomb0,
+    /// Frame 0 of the sprite `breakable_wall`.
     BreakableWall0,
+    /// Frame 0 of the sprite `collider`.
     Collider0,
+    /// Frame 0 of the sprite `door`.
     Door0,
+    /// Frame 0 of the sprite `explosion`.
     Explosion0,
+    /// Frame 0 of the sprite `fill`.
     Fill0,
+    /// Frame 0 of the sprite `life`.
     Life0,
+    /// Frame 0 of the sprite `line`.
     Line0,
+    /// Frame 0 of the sprite `necromancer`.
     Necromancer0,
+    /// Frame 0 of the sprite `player_1`.
     Player1_0,
+    /// Frame 0 of the sprite `skeleton`.
     Skeleton0,
+    /// Frame 0 of the sprite `slime`.
     Slime0,
+    /// Frame 0 of the sprite `unbreakable_wall`.
     UnbreakableWall0,
 }
 

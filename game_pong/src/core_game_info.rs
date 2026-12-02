@@ -50,6 +50,8 @@ pub(crate) struct GameInfo<'gpu> {
     pub(crate) window_size: IVec2,
     /// The size of the window in pixels.
     pub(crate) window_pixel_size: IVec2,
+    /// Whether the window is minimized: the frame is not drawn then.
+    pub(crate) window_minimized: bool,
     /// Whether the game is played, paused or lost.
     pub(crate) status: GameStatusKind,
     /// The goals of the ai.
@@ -96,6 +98,7 @@ impl<'gpu> GameInfo<'gpu> {
             },
             window_size: IVec2::ZERO,
             window_pixel_size: IVec2::ZERO,
+            window_minimized: false,
             status: GameStatusKind::Playing,
             goals_ai: 0,
             goals_player: 0,

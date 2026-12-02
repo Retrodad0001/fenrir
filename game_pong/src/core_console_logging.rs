@@ -94,11 +94,17 @@ pub(crate) fn stop_logging() {
 /// A time of the calendar in UTC.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CivilTime {
+    /// The year.
     year: i64,
+    /// The month of the year, from 1 to 12.
     month: i64,
+    /// The day of the month, from 1.
     day: i64,
+    /// The hour of the day, from 0 to 23.
     hour: i64,
+    /// The minute of the hour, from 0 to 59.
     minute: i64,
+    /// The second of the minute, from 0 to 59.
     second: i64,
 }
 

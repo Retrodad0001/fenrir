@@ -60,6 +60,7 @@ pub(crate) fn get_input_from_player(
     if !pump_events_of_window(event_loop, window_events) {
         input.commands.push_back(InputCommand::RequestCloseWindow);
     }
+    input.window_minimized = render_configuration.window.is_minimized().unwrap_or(false);
 
     for event in window_events.events.drain(..) {
         if let Some(interface) = interface.as_deref_mut() {

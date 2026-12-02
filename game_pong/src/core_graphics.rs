@@ -704,6 +704,8 @@ pub(crate) struct PreviousTick {
     pub(crate) collapse_ticks: i32,
 }
 
+/// Returns the coverage mask of a glyph as a white image whose alpha is the coverage, or `None`
+/// when the glyph is empty or the mask does not fit its size.
 #[must_use]
 fn convert_mask_of_glyph_to_surface(
     mask: &[u8],

@@ -50,6 +50,10 @@ pub(crate) enum LevelOutcomeKind {
 }
 
 /// The state of the whole game.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the window being minimized, the debug interface, the chosen menu and the quit request are independent of each other, not states of one thing"
+)]
 pub(crate) struct GameInfo<'gpu> {
     /// The assets of the game.
     pub(crate) asset_pack: Pack,
@@ -63,6 +67,8 @@ pub(crate) struct GameInfo<'gpu> {
     pub(crate) window_size: IVec2,
     /// The size of the window in pixels.
     pub(crate) window_pixel_size: IVec2,
+    /// Whether the window is minimized: the frame is not drawn then.
+    pub(crate) window_minimized: bool,
     /// Whether the player asked to quit in this tick.
     pub(crate) quit_requested: bool,
     /// What the music does after this tick.
@@ -120,6 +126,7 @@ impl Default for GameInfo<'_> {
             },
             window_size: IVec2::ZERO,
             window_pixel_size: IVec2::ZERO,
+            window_minimized: false,
             quit_requested: false,
             music_request: MusicRequestKind::None,
             quit_choice: QuitChoiceKind::Yes,

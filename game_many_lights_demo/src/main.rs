@@ -76,6 +76,10 @@ pub(crate) const GAME_TITLE: &str = "many_lights_demo";
 pub(crate) const GAME_VERSION: &str = "0.9";
 
 #[expect(
+    clippy::too_many_lines,
+    reason = "the loop of the demo stays in main, as in the Odin code"
+)]
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_wrap,
     reason = "the nanoseconds of a tick keep enough precision in f32, and the clock stays far below the size where i64 overflows"
@@ -128,6 +132,7 @@ fn main() -> ExitCode {
             &mut game.renderer.frame_size,
             &mut game.window_size,
             &mut game.window_pixel_size,
+            &mut game.window_minimized,
             game.render_configuration.window.as_deref(),
             game.render_configuration.surface.as_mut(),
             game.render_configuration.projection_size,
@@ -170,11 +175,14 @@ fn main() -> ExitCode {
             tick_deadline = ticks_ns_tick_start + tick_ns;
         }
 
-        let ticks_ns_draw_start = read_ticks_ns(clock);
-        let alpha = ((ticks_ns_draw_start as i64 - tick_deadline as i64 + tick_ns as i64) as f32
-            / tick_ns as f32)
-            .clamp(0.0, 1.0);
-        draw(&mut game, alpha);
+        if !game.window_minimized {
+            let ticks_ns_draw_start = read_ticks_ns(clock);
+            let alpha = ((ticks_ns_draw_start as i64 - tick_deadline as i64 + tick_ns as i64)
+                as f32
+                / tick_ns as f32)
+                .clamp(0.0, 1.0);
+            draw(&mut game, alpha);
+        }
 
         let ticks_ns_frame_ready = read_ticks_ns(clock);
         if ticks_ns_frame_ready < frame_deadline {
@@ -664,6 +672,7 @@ pub(crate) fn update_controls_frame(
     }
 }
 
+/// Returns the nanoseconds since the clock started, or `u64::MAX` when they do not fit.
 #[must_use]
 fn read_ticks_ns(clock: Instant) -> u64 {
     u64::try_from(clock.elapsed().as_nanos()).unwrap_or(u64::MAX)

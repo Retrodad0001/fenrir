@@ -98,6 +98,7 @@ pub(crate) fn get_input_from_player(
     frame_size: &mut IVec2,
     window_size: &mut IVec2,
     window_pixel_size: &mut IVec2,
+    window_minimized: &mut bool,
     window: Option<&Window>,
     surface: Option<&mut SurfaceOfWindow>,
     projection_size: IVec2,
@@ -109,6 +110,7 @@ pub(crate) fn get_input_from_player(
     input.commands.clear();
 
     *window_size = read_size_of_window(window);
+    *window_minimized = window.and_then(Window::is_minimized).unwrap_or(false);
 
     let mut scale = Vec2::new(0.0, 0.0);
     if window_size.x > 0 && window_size.y > 0 {
@@ -277,6 +279,7 @@ pub(crate) fn remove_commands_from_queue_by_pointed(
     commands.retain(|command| is_command_pointed(*command) != pointed);
 }
 
+/// Returns the inner size of the window in pixels, or 0 by 0 when there is no window.
 #[must_use]
 fn read_size_of_window(window: Option<&Window>) -> IVec2 {
     window.map_or(IVec2::new(0, 0), |window| {

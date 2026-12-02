@@ -64,6 +64,10 @@ pub(crate) const GAME_TITLE: &str = "asteroid_syndicate";
 pub(crate) const GAME_VERSION: &str = "0.1";
 
 #[expect(
+    clippy::too_many_lines,
+    reason = "the loop of the game stays in main, as in the Odin code"
+)]
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     reason = "the milliseconds of a game keep enough precision in f32"
@@ -119,6 +123,7 @@ fn main() -> ExitCode {
             &mut game.renderer.frame_size,
             &mut game.window_size,
             &mut game.window_pixel_size,
+            &mut game.window_minimized,
             game.render_configuration
                 .gpu_device
                 .as_ref()
@@ -165,10 +170,12 @@ fn main() -> ExitCode {
             break;
         }
 
-        draw(
-            &mut game,
-            (read_ticks_ns(clock) / 1_000_000) as f32 / MILLISECONDS_PER_SECOND as f32,
-        );
+        if !game.window_minimized {
+            draw(
+                &mut game,
+                (read_ticks_ns(clock) / 1_000_000) as f32 / MILLISECONDS_PER_SECOND as f32,
+            );
+        }
 
         let ticks_ns_frame_end = read_ticks_ns(clock);
         if ticks_ns_frame_end < frame_deadline {
@@ -288,6 +295,7 @@ pub(crate) fn get_input_from_player(
     frame_size: &mut IVec2,
     window_size: &mut IVec2,
     window_pixel_size: &mut IVec2,
+    window_minimized: &mut bool,
     gpu_device: Option<&Gpu>,
     surface: Option<&mut SurfaceOfWindow>,
     window: Option<&Window>,
@@ -304,6 +312,7 @@ pub(crate) fn get_input_from_player(
     if !pump_events_of_window(event_loop, window_events) {
         input.commands.push_back(InputCommand::RequestCloseWindow);
     }
+    *window_minimized = window.and_then(Window::is_minimized).unwrap_or(false);
 
     let mut window_resized = false;
     let mut clicked = false;
@@ -570,6 +579,7 @@ pub(crate) fn update(game: &mut GameInfo<'_>, commands: &VecDeque<InputCommand>)
     }
 }
 
+/// Returns the nanoseconds since the clock started, or `u64::MAX` when they do not fit.
 #[must_use]
 fn read_ticks_ns(clock: Instant) -> u64 {
     u64::try_from(clock.elapsed().as_nanos()).unwrap_or(u64::MAX)

@@ -2488,6 +2488,10 @@ pub(crate) fn create_texture_bind_group(
         })
 }
 
+/// Returns the texture of the surface of the window to draw the frame on.
+///
+/// Returns `None` when the surface has no size or no texture can be acquired; when the surface
+/// is outdated or lost, it is configured again for the next frame.
 #[must_use]
 fn acquire_texture_of_surface(
     gpu_device: &Gpu,
@@ -2513,6 +2517,7 @@ fn acquire_texture_of_surface(
     }
 }
 
+/// Returns the wgpu color of a color.
 #[must_use]
 const fn convert_fcolor_to_wgpu_color(color: FColor) -> wgpu::Color {
     wgpu::Color {
@@ -2523,6 +2528,8 @@ const fn convert_fcolor_to_wgpu_color(color: FColor) -> wgpu::Color {
     }
 }
 
+/// Returns a white surface of a glyph whose alpha is the coverage of its mask, or `None`
+/// when the glyph has no width or height or the mask does not fill the surface.
 #[must_use]
 fn convert_mask_of_glyph_to_surface(
     mask: &[u8],
@@ -2544,6 +2551,10 @@ fn convert_mask_of_glyph_to_surface(
     image::RgbaImage::from_raw(width, height, pixels)
 }
 
+/// Creates the layouts of the uniform block and the texture array, and one uniform buffer and
+/// bind group for each uniform slot: world, post, overlay and UI.
+///
+/// Returns the bindings of the renderer and the layout of the uniform block.
 #[must_use]
 fn create_bindings_of_renderer(gpu_device: &Gpu) -> (BindingsOfRenderer, wgpu::BindGroupLayout) {
     let device = &gpu_device.device;

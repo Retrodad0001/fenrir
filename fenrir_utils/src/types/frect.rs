@@ -1,3 +1,5 @@
+//! The `FRect` type, a rectangle with float coordinates.
+
 /// A rectangle with float coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FRect {

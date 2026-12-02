@@ -293,47 +293,49 @@ fn main() -> ExitCode {
             last_atlas_check_ns = Some(Instant::now());
         }
 
-        const JOB_STATE_TEXTS: [&str; 4] = ["not run", "up to date", "rebuilt", "failed"];
-        const JOB_TABLE_COLUMNS: [&str; 4] = ["game", "job", "state", "last created"];
-        const JOB_TABLE_MARGIN: f32 = 10.0;
-        const WHITE_COLOR: FColor = FColor {
-            r: 1.0,
-            g: 1.0,
-            b: 1.0,
-            a: 1.0,
-        };
-        build_frame_of_interface(
-            render_configuration_created.projection_size,
-            renderer.atlases.layer_size,
-            interface_started.as_mut(),
-            &render_configuration_created.window,
-            &screen_logger_state,
-            &games,
-            &JOB_STATE_TEXTS,
-            &JOB_TABLE_COLUMNS,
-            JOB_TABLE_MARGIN,
-            WHITE_COLOR,
-            date_format,
-            clock_format,
-        );
+        if !frame_input.window_minimized {
+            const JOB_STATE_TEXTS: [&str; 4] = ["not run", "up to date", "rebuilt", "failed"];
+            const JOB_TABLE_COLUMNS: [&str; 4] = ["game", "job", "state", "last created"];
+            const JOB_TABLE_MARGIN: f32 = 10.0;
+            const WHITE_COLOR: FColor = FColor {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                a: 1.0,
+            };
+            build_frame_of_interface(
+                render_configuration_created.projection_size,
+                renderer.atlases.layer_size,
+                interface_started.as_mut(),
+                &render_configuration_created.window,
+                &screen_logger_state,
+                &games,
+                &JOB_STATE_TEXTS,
+                &JOB_TABLE_COLUMNS,
+                JOB_TABLE_MARGIN,
+                WHITE_COLOR,
+                date_format,
+                clock_format,
+            );
 
-        renderer.picture.waves.clear();
-        draw_picture_at_top(
-            &mut renderer.picture.waves,
-            renderer.atlases.layer_size,
-            render_configuration_created.projection_size,
-            no_tint_color,
-        );
+            renderer.picture.waves.clear();
+            draw_picture_at_top(
+                &mut renderer.picture.waves,
+                renderer.atlases.layer_size,
+                render_configuration_created.projection_size,
+                no_tint_color,
+            );
 
-        render_frame(
-            &mut renderer,
-            &render_configuration_created.gpu_device,
-            &render_configuration_created.surface,
-            &render_configuration_created.surface_configuration,
-            render_configuration_created.projection,
-            interface_started.as_mut(),
-            started_at.elapsed().as_secs_f32(),
-        );
+            render_frame(
+                &mut renderer,
+                &render_configuration_created.gpu_device,
+                &render_configuration_created.surface,
+                &render_configuration_created.surface_configuration,
+                render_configuration_created.projection,
+                interface_started.as_mut(),
+                started_at.elapsed().as_secs_f32(),
+            );
+        }
 
         if let Some(rest_of_the_frame) =
             Duration::from_nanos(frame_ns).checked_sub(ticks_ns.elapsed())
@@ -1334,24 +1336,32 @@ pub(crate) fn determine_text_of_enum_of_atlas_sprites(
     names_of_the_atlases: &[&str],
     sprites: &[Sprite],
 ) -> String {
-    let names_of_the_atlas_kinds: Vec<String> = names_of_the_atlases
+    let atlas_kinds: Vec<VariantOfEnum> = names_of_the_atlases
         .iter()
-        .map(|name_of_the_atlas| {
-            determine_rust_name_based_on_kind_name(&name_of_the_atlas.to_uppercase())
+        .map(|name_of_the_atlas| VariantOfEnum {
+            name: determine_rust_name_based_on_kind_name(&name_of_the_atlas.to_uppercase()),
+            documentation: format!("The atlas `{name_of_the_atlas}`."),
         })
         .collect();
-    let names_of_the_atlas_sprite_kinds: Vec<String> = sprites
+    let atlas_sprite_kinds: Vec<VariantOfEnum> = sprites
         .iter()
         .flat_map(|sprite| {
-            sprite.frames.iter().map(|frame| {
-                determine_rust_name_based_on_kind_name(
+            sprite.frames.iter().map(|frame| VariantOfEnum {
+                name: determine_rust_name_based_on_kind_name(
                     &determine_atlas_sprite_kind_name_based_on_sprite_name(
                         &sprite.name,
                         frame.index,
                     ),
-                )
+                ),
+                documentation: format!("Frame {} of the sprite `{}`.", frame.index, sprite.name),
             })
         })
+        .collect();
+    let names_of_the_atlas_kinds: Vec<String> =
+        atlas_kinds.iter().map(|kind| kind.name.clone()).collect();
+    let names_of_the_atlas_sprite_kinds: Vec<String> = atlas_sprite_kinds
+        .iter()
+        .map(|kind| kind.name.clone())
         .collect();
     let has_many_atlases = names_of_the_atlas_kinds.len() > 1;
     let has_many_frames = names_of_the_atlas_sprite_kinds.len() > 1;
@@ -1377,7 +1387,7 @@ pub(crate) fn determine_text_of_enum_of_atlas_sprites(
         items.push(determine_text_of_enum_of_kinds(
             "/// The atlases of the game.\n",
             "AtlasKind",
-            &names_of_the_atlas_kinds,
+            &atlas_kinds,
         ));
     }
 
@@ -1385,7 +1395,7 @@ pub(crate) fn determine_text_of_enum_of_atlas_sprites(
         items.push(determine_text_of_enum_of_kinds(
             &format!("/// The sprite frames of the {atlases}.\n"),
             "AtlasSpriteKind",
-            &names_of_the_atlas_sprite_kinds,
+            &atlas_sprite_kinds,
         ));
     }
 
@@ -1414,11 +1424,21 @@ pub(crate) fn determine_text_of_enum_of_atlas_sprites(
     items.join("\n")
 }
 
+/// A variant of an enum that jarvis writes: its name and the text of its doc comment.
+#[derive(Clone, Debug)]
+pub(crate) struct VariantOfEnum {
+    /// The name of the variant in Rust.
+    pub(crate) name: String,
+    /// The text of the doc comment of the variant, without the `///`.
+    pub(crate) documentation: String,
+}
+
+/// Returns the Rust source of an enum with its doc comment and a doc comment on every variant.
 #[must_use]
 fn determine_text_of_enum_of_kinds(
     documentation: &str,
     name_of_the_enum: &str,
-    names_of_the_variants: &[String],
+    variants: &[VariantOfEnum],
 ) -> String {
     let mut parts = vec![
         documentation.to_owned(),
@@ -1426,9 +1446,9 @@ fn determine_text_of_enum_of_kinds(
         format!("pub(crate) enum {name_of_the_enum} {{\n"),
     ];
     parts.extend(
-        names_of_the_variants
+        variants
             .iter()
-            .map(|name_of_the_variant| format!("    {name_of_the_variant},\n")),
+            .map(|variant| format!("    /// {}\n    {},\n", variant.documentation, variant.name)),
     );
     parts.push("}\n".to_owned());
 

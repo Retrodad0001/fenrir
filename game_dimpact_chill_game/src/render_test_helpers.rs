@@ -19,7 +19,7 @@ use glam::IVec2;
 
 use crate::atlas_generated::AtlasSpriteKind;
 use crate::atlas_sprites_generated::frame_of_sprite;
-use crate::core_debug::{stop_sdl_and_logging, try_start_debug_interface};
+use crate::core_debug::try_start_debug_interface;
 use crate::core_game_info::GameInfo;
 use crate::core_graphics::{Font, Logo, read_gpu_of_game, read_layer_size_of_atlases};
 use crate::core_input::{Input, InputCommand, WindowEvents};
@@ -1115,6 +1115,7 @@ pub(crate) fn get_input_from_player_in_render_test(
         game.render_configuration.window_size_without_window,
         &mut game.window_size,
         &mut game.window_pixel_size,
+        &mut game.window_minimized,
         game.render_configuration
             .gpu_device
             .as_ref()
@@ -1446,16 +1447,10 @@ pub(crate) fn start_game_of_render_test<'gpu>(
     game_initialized
 }
 
-/// Stops the game of a render test, its audio, its debug interface and its log.
-pub(crate) fn stop_game_of_render_test(game: &mut GameInfo<'_>) {
+/// Writes the last lines of the log of a render test.
+pub(crate) fn stop_game_of_render_test() {
     tracing::debug!("dimpact_chill_game | the game has stopped");
-    if game.audio_mixer.is_some() {
-        tracing::debug!("dimpact_chill_game | the audio has stopped");
-    }
-    if game.debug_info.ui_started {
-        game.debug_info.ui_started = false;
-    }
-    stop_sdl_and_logging();
+    tracing::debug!("dimpact_chill_game | quit");
 }
 
 /// Returns whether two rectangles of the screen overlap or touch, as `sdl.HasRectIntersectionFloat`

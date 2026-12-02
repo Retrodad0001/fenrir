@@ -225,7 +225,7 @@ fn render_given_bat_beside_zoomed_debug_view_when_debug_camera_is_dragged_over_i
         "the instances of the bat after the debug camera moved over it should be {EXPECTED_INSTANCES_OF_THE_BAT}, they are {instances_of_the_bat}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -371,7 +371,7 @@ fn render_given_bat_at_edge_of_view_when_debug_camera_zooms_in_then_bat_is_not_d
         "the instances of the bat after the debug camera zoomed in away from it should be {EXPECTED_INSTANCES_OF_THE_BAT}, they are {instances_of_the_bat}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -471,7 +471,7 @@ fn render_given_bat_outside_view_of_camera_of_game_when_frame_is_drawn_then_bat_
         "the instances of a bat outside the view of the camera of the game should be {EXPECTED_INSTANCES_OF_THE_BAT}, they are {instances_of_the_bat}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -611,7 +611,7 @@ fn render_given_bat_outside_view_when_debug_camera_zooms_out_then_bat_is_drawn_o
         "the instances of the bat after the debug camera zoomed out over it should be {EXPECTED_INSTANCES_OF_THE_BAT}, they are {instances_of_the_bat}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -717,7 +717,7 @@ fn render_given_visible_door_on_cell_outside_level_when_frame_is_drawn_then_door
         "the instances of a visible door whose cell lies outside the level should be {EXPECTED_INSTANCES_OF_THE_DOOR}, they are {instances_of_the_door}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -927,7 +927,7 @@ fn render_given_debug_view_of_game_scene_shows_solid_wall_when_debug_camera_zoom
         "that the solid wall reached the pixels at {place_after_the_zoom:?} under the zoomed camera should be {EXPECTED_THE_WALL_REACHED_THE_PIXELS}, it is {the_wall_reached_the_pixels_after_the_zoom}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 /// Starts a render test with the debug interface in a world with every entity, presses F12,
@@ -1012,7 +1012,7 @@ fn assert_that_collider_of_entity_kind_reaches_pixels(entity_kind: EntityKindOfT
         entity_kind,
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -1074,7 +1074,7 @@ fn assert_that_entity_kind_of_world_reaches_pixels(entity_kind: EntityKindOfTest
         entity_kind,
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -1152,7 +1152,7 @@ fn draw_frame_of_game_scene_with_every_entity() -> Option<FrameOfScene> {
 
     let frame = draw_frame_of_scene(&mut game);
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 
     frame
 }
@@ -1246,7 +1246,7 @@ fn render_given_game_scene_without_debug_interface_when_f12_is_pressed_then_debu
 
     expect_that_debug_interface_reaches_pixels_after_f12(&mut game, "GAME");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -1292,7 +1292,7 @@ fn render_given_game_scene_without_debug_interface_when_frame_is_drawn_then_ever
 
     expect_that_scene_reaches_screen_without_debug_interface(&mut game, "GAME");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 /// Switches the game to a new game scene of the first level, and puts the player, one enemy of

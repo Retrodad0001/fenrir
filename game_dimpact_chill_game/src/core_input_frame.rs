@@ -89,6 +89,7 @@ pub(crate) fn get_input_from_player(
     window_size_without_window: IVec2,
     window_size: &mut IVec2,
     window_pixel_size: &mut IVec2,
+    window_minimized: &mut bool,
     gpu_device: Option<&Gpu>,
     atlas_surface: Option<&image::RgbaImage>,
     logos: &[Logo; LOGO_MAX],
@@ -104,6 +105,7 @@ pub(crate) fn get_input_from_player(
 
     *window_size = read_pixel_size_of_window(window, window_size_without_window);
     *window_pixel_size = read_pixel_size_of_window(window, window_size_without_window);
+    *window_minimized = window.and_then(Window::is_minimized).unwrap_or(false);
     if let Some(interface) = debug_info.interface.as_mut() {
         interface.window_pixel_size = *window_pixel_size;
         interface.pixels_per_point = read_pixels_per_point_of_window(window);
@@ -474,6 +476,8 @@ pub(crate) fn move_commands_of_the_frame_into_the_tick_input(
     tick_input.commands.extend(frame_commands.iter().copied());
 }
 
+/// Marks a command as set in a set of commands, at the index of the command in
+/// `INPUT_COMMANDS`.
 fn add_command_to_set(commands: &mut [bool; INPUT_COMMAND_COUNT], command: InputCommand) {
     if let Some(index) = INPUT_COMMANDS
         .iter()
@@ -484,6 +488,10 @@ fn add_command_to_set(commands: &mut [bool; INPUT_COMMAND_COUNT], command: Input
     }
 }
 
+/// Returns the input event of a window event: a key, a mouse button, the pointer or the wheel.
+///
+/// Returns `None` for a synthetic key press, a release of a key that is not held, a key without
+/// a code and every other window event.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "a pointer in the window and a turn of the wheel are small numbers that f32 holds"
@@ -554,6 +562,7 @@ fn convert_window_event_to_input_event(
     }
 }
 
+/// Returns whether a point is in a rectangle, its edges included.
 #[must_use]
 fn is_point_in_frect(point: Vec2, frect: FRect) -> bool {
     point.x >= frect.x

@@ -90,7 +90,7 @@ fn render_given_debug_view_of_startup_scene_when_debug_camera_zooms_in_then_spri
 
     expect_that_camera_zoom_scales_scene_on_screen(&mut game, "STARTUP");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 /// Checks that the game is in the startup scene and moves the parade of the scene to where its
@@ -127,7 +127,7 @@ fn draw_frame_of_startup_scene_with_parade_in_view() -> Option<FrameOfScene> {
 
     let frame = draw_frame_of_scene(&mut game);
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 
     frame
 }
@@ -213,7 +213,7 @@ fn render_given_startup_scene_without_debug_interface_when_f12_is_pressed_then_d
 
     expect_that_debug_interface_reaches_pixels_after_f12(&mut game, "STARTUP");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -321,7 +321,7 @@ fn render_given_logo_at_rest_at_parade_tick_0_when_half_a_bounce_period_passes_t
         "the place of the logo at rest should differ between the frame at parade tick {CURRENT_PARADE_TICK_WITH_THE_LOGO_AT_REST} and the frame after half a bounce period, at parade tick {CURRENT_PARADE_TICK_AFTER_HALF_A_BOUNCE_PERIOD}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -362,5 +362,5 @@ fn render_given_startup_scene_without_debug_interface_when_frame_is_drawn_then_e
 
     expect_that_scene_reaches_screen_without_debug_interface(&mut game, "STARTUP");
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }

@@ -563,6 +563,8 @@ pub(crate) struct AnalogPipeline {
     pub(crate) fragment_shader: ShaderAnalogFragment,
 }
 
+/// Returns a white surface of a glyph whose alpha is the coverage of its mask, or `None`
+/// when the glyph has no width or height or the mask does not fill the surface.
 #[must_use]
 fn convert_mask_of_glyph_to_surface(
     mask: &[u8],

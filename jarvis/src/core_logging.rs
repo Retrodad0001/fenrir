@@ -292,16 +292,24 @@ pub(crate) fn lock_or_take_over<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A date and time in UTC, in the proleptic Gregorian calendar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct CivilTime {
+    /// The year.
     year: i64,
+    /// The month, from 1 to 12.
     month: i64,
+    /// The day of the month, from 1.
     day: i64,
+    /// The hour, from 0 to 23.
     hour: i64,
+    /// The minute, from 0 to 59.
     minute: i64,
+    /// The second, from 0 to 59.
     second: i64,
 }
 
+/// Returns the date and time in UTC of a moment, in whole seconds.
 #[must_use]
 fn determine_civil_time(moment: SystemTime) -> CivilTime {
     let seconds = match moment.duration_since(UNIX_EPOCH) {
@@ -345,6 +353,8 @@ fn determine_civil_time(moment: SystemTime) -> CivilTime {
     }
 }
 
+/// Returns the text of a log event: the text as it is for an event of jarvis or `fenrir_utils`,
+/// else the crate of its target in front of it, as `<crate> | <text>`.
 #[must_use]
 fn determine_text_of_event(target: &str, text: &str) -> String {
     let crate_of_the_target = target.split("::").next().unwrap_or(target);

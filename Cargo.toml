@@ -83,6 +83,7 @@ unused_crate_dependencies = "warn"
 unused_import_braces = "warn"
 unused_results = "warn"
 variant_size_differences = "warn"
+missing_docs = "warn"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
@@ -129,6 +130,7 @@ manual_let_else = "warn"
 match_same_arms = "warn"
 redundant_else = "warn"
 semicolon_if_nothing_returned = "warn"
+missing_docs_in_private_items = "warn"
 
 [profile.dev.package."*"]
 opt-level = 3

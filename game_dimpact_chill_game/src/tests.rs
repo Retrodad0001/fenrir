@@ -77,7 +77,7 @@ fn render_given_window_of_test_size_when_frame_is_drawn_then_hud_font_page_holds
         "the hud font page of a window of {CURRENT_SIZE_OF_THE_WINDOW_OF_A_RENDER_TEST} pixels should hold {EXPECTED_TEXELS_PER_UNIT_OF_THE_HUD} texels per unit, it holds {texels_per_unit_of_the_hud}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn render_given_window_of_test_size_when_frame_is_drawn_then_text_font_page_keep
         "the text font page should keep {EXPECTED_TEXELS_PER_UNIT_OF_THE_TEXT} texel per unit after the window changed its size, it holds {texels_per_unit_of_the_text}"
     );
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 }
 
 /// An atlas sprite drawn on a place of its own: the rect the sprite should cover on the output
@@ -389,7 +389,7 @@ fn draw_every_atlas_sprite_on_its_own_place() -> Option<EveryAtlasSpriteOnTheOut
         });
     }
 
-    stop_game_of_render_test(&mut game);
+    stop_game_of_render_test();
 
     Some(EveryAtlasSpriteOnTheOutputTexture {
         snapshot,

@@ -1073,6 +1073,9 @@ pub(crate) fn upload_wall_picture_anew(
     )
 }
 
+/// Returns the size in bytes of a row of a region of the wall picture in the upload buffer:
+/// its width at one byte per pixel, rounded up to the row alignment of a wgpu copy. A negative
+/// width counts as 0.
 #[must_use]
 #[expect(
     clippy::cast_sign_loss,
@@ -1084,6 +1087,8 @@ const fn calculate_row_size_of_region_upload(width: i32) -> u32 {
     width.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
 }
 
+/// Returns a white surface of a glyph whose alpha is the coverage of its mask, or `None`
+/// when the glyph has no width or height or the mask does not fill the surface.
 #[must_use]
 fn convert_mask_of_glyph_to_surface(
     mask: &[u8],

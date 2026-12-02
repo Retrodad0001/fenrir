@@ -31,6 +31,8 @@ pub(crate) struct GameInfo<'gpu> {
     pub(crate) window_size: IVec2,
     /// The size of the window in pixels.
     pub(crate) window_pixel_size: IVec2,
+    /// Whether the window is minimized: the frame is not drawn then.
+    pub(crate) window_minimized: bool,
 }
 
 impl<'gpu> GameInfo<'gpu> {
@@ -73,6 +75,7 @@ impl<'gpu> GameInfo<'gpu> {
             ),
             window_size: IVec2::ZERO,
             window_pixel_size: IVec2::ZERO,
+            window_minimized: false,
         }
     }
 }

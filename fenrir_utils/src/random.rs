@@ -2,8 +2,11 @@
 //! (C2SP chacha8rand) and the range procedures of the Odin runtime, so a seed gives the same
 //! numbers as in the Odin games.
 
+/// The size in bytes of the key at the end of the buffer, which seeds the next refill.
 const RNG_SEED_SIZE: usize = 32;
+/// The size in bytes of the buffer that one refill fills.
 const RNG_BUFFER_SIZE: usize = 1024;
+/// The bytes of random output in the buffer after a refill: the buffer without the key.
 const RNG_OUTPUT_PER_ITER: usize = RNG_BUFFER_SIZE - RNG_SEED_SIZE;
 
 /// The state of the `Chacha8Rand` generator, the `Default_Random_State` of the Odin runtime: a
@@ -11,7 +14,9 @@ const RNG_OUTPUT_PER_ITER: usize = RNG_BUFFER_SIZE - RNG_SEED_SIZE;
 /// output.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DefaultRandomState {
+    /// The output of the last refill, followed by the key of the next refill.
     buffer: [u8; RNG_BUFFER_SIZE],
+    /// The place in bytes of the next unread output in the buffer.
     offset: usize,
 }
 
@@ -36,6 +41,7 @@ impl DefaultRandomState {
     }
 }
 
+/// Returns the four words after one `ChaCha` quarter round of them.
 #[must_use]
 const fn quarter_round(a: u32, b: u32, c: u32, d: u32) -> (u32, u32, u32, u32) {
     let a = a.wrapping_add(b);
@@ -50,6 +56,8 @@ const fn quarter_round(a: u32, b: u32, c: u32, d: u32) -> (u32, u32, u32, u32) {
     (a, b, c, d)
 }
 
+/// Returns the little-endian word at a word index of the buffer, or 0 when it is outside the
+/// buffer.
 #[must_use]
 fn read_word_of_buffer(buffer: &[u8; RNG_BUFFER_SIZE], index_of_word: usize) -> u32 {
     let mut bytes = [0; 4];
@@ -60,6 +68,9 @@ fn read_word_of_buffer(buffer: &[u8; RNG_BUFFER_SIZE], index_of_word: usize) -> 
     u32::from_le_bytes(bytes)
 }
 
+/// Fills the whole buffer with `ChaCha8` output from the key at the end of the buffer, which
+/// leaves the key of the next refill at its end, and starts reading at the start of the buffer
+/// again.
 fn refill_chacha8rand(state: &mut DefaultRandomState) {
     let key_start = RNG_OUTPUT_PER_ITER / 4;
     let s4 = read_word_of_buffer(&state.buffer, key_start);

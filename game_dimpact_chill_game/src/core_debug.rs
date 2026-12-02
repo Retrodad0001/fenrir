@@ -760,11 +760,6 @@ pub(crate) fn start_logging_and_sdl(title: &str, _identifier: &str, game_version
     }
 }
 
-/// Writes the last line of the log.
-pub(crate) fn stop_sdl_and_logging() {
-    tracing::debug!("dimpact_chill_game | quit");
-}
-
 /// Starts the debug interface on the GPU of the game, drawn into the final frame texture.
 ///
 /// Returns `None` when the game has no GPU, and the game then runs without it.
@@ -894,6 +889,8 @@ fn determine_civil_time(time: SystemTime) -> CivilTime {
     }
 }
 
+/// Returns the key of the debug interface for a key code, or `None` when the debug interface
+/// does not read that key.
 #[must_use]
 fn convert_key_code_to_key(key: KeyCode) -> Option<egui::Key> {
     const KEYS_OF_THE_DEBUG_INTERFACE: [(KeyCode, egui::Key); 8] = [

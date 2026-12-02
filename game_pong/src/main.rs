@@ -89,7 +89,9 @@ pub(crate) const GAME_VERSION: &str = "0.8";
 /// How many sound kinds there are.
 pub(crate) const SOUND_KIND_COUNT: usize = 2;
 
+/// The keys that move the paddle down and select the menu item below.
 const SCANCODES_DOWN: [KeyCode; 2] = [KeyCode::ArrowDown, KeyCode::KeyS];
+/// The keys that move the paddle up and select the menu item above.
 const SCANCODES_UP: [KeyCode; 2] = [KeyCode::ArrowUp, KeyCode::KeyW];
 
 /// The items of the menus.
@@ -277,6 +279,7 @@ fn main() -> ExitCode {
             game.debug_enabled,
             &mut game.window_size,
             &mut game.window_pixel_size,
+            &mut game.window_minimized,
             game.render_configuration.projection_size,
             &game.render_configuration.menu_texts,
             game.render_configuration.font_page.line_height,
@@ -359,26 +362,29 @@ fn main() -> ExitCode {
             + i64::try_from(frame_ns / 2).unwrap_or(i64::MAX);
         let alpha = (ticks_ns_since_tick_due as f32 / tick_ns as f32).clamp(0.0, 1.0);
         let ticks_ns_render_start = read_ticks_ns(clock);
-        let projection_size = game.render_configuration.projection_size;
-        let camera = game.camera;
-        let camera_of_the_view = build_frame_of_debug_interface(&mut game, camera, projection_size);
+        if !game.window_minimized {
+            let projection_size = game.render_configuration.projection_size;
+            let camera = game.camera;
+            let camera_of_the_view =
+                build_frame_of_debug_interface(&mut game, camera, projection_size);
 
-        let previous_tick = game.renderer.previous_tick;
-        draw(
-            &mut game.renderer,
-            camera_of_the_view,
-            game.current_scene.as_ref(),
-            game.level,
-            game.wins,
-            game.settings.wins_per_level,
-            game.status,
-            &game.render_configuration,
-            &game.render_configuration.font_page.glyphs,
-            (read_ticks_ns(clock) / 1_000_000) as f32 / MILLISECONDS_PER_SECOND as f32,
-            previous_tick,
-            alpha,
-            &mut game.debug_info,
-        );
+            let previous_tick = game.renderer.previous_tick;
+            draw(
+                &mut game.renderer,
+                camera_of_the_view,
+                game.current_scene.as_ref(),
+                game.level,
+                game.wins,
+                game.settings.wins_per_level,
+                game.status,
+                &game.render_configuration,
+                &game.render_configuration.font_page.glyphs,
+                (read_ticks_ns(clock) / 1_000_000) as f32 / MILLISECONDS_PER_SECOND as f32,
+                previous_tick,
+                alpha,
+                &mut game.debug_info,
+            );
+        }
 
         if cfg!(debug_assertions) {
             store_durations_of_frame(
@@ -573,6 +579,7 @@ pub(crate) fn get_input_from_player(
     debug_enabled: bool,
     window_size: &mut IVec2,
     window_pixel_size: &mut IVec2,
+    window_minimized: &mut bool,
     projection_size: IVec2,
     menu_texts: &[&'static str; 2],
     line_height: f32,
@@ -587,6 +594,7 @@ pub(crate) fn get_input_from_player(
     if !pump_events_of_window(event_loop, window_events) {
         input.commands.push_back(InputCommand::RequestCloseWindow);
     }
+    *window_minimized = window.and_then(Window::is_minimized).unwrap_or(false);
 
     let mut window_resized = false;
     let mut clicked = false;
@@ -1166,6 +1174,9 @@ pub(crate) fn update(game: &mut GameInfo<'_>, commands: &VecDeque<InputCommand>)
     }
 }
 
+/// Returns the input event of a window event: a key, a mouse button, a pointer move, the pointer
+/// leaving the window or a turn of the wheel in notches. Returns `None` for other events and for
+/// keys without a key code.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "a pointer in the window and a turn of the wheel are small numbers that f32 holds"
@@ -1218,6 +1229,8 @@ fn convert_window_event_to_input_event(event: &WindowEvent) -> Option<InputEvent
     }
 }
 
+/// Plays the sound of a paddle hit on a track with the gains of the track, after it stops what the
+/// track was playing. Does nothing when the track or the sound is missing.
 fn play_track(track: Option<&Track>, sound_paddle_hit: Option<&SoundOfPack>) {
     let (Some(track), Some(sound_paddle_hit)) = (track, sound_paddle_hit) else {
         return;
@@ -1231,6 +1244,7 @@ fn play_track(track: Option<&Track>, sound_paddle_hit: Option<&SoundOfPack>) {
     track.player.play();
 }
 
+/// Returns the nanoseconds since the clock started.
 #[must_use]
 fn read_ticks_ns(clock: Instant) -> u64 {
     u64::try_from(clock.elapsed().as_nanos()).unwrap_or(u64::MAX)
